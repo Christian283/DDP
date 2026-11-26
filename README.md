@@ -1,0 +1,78 @@
+# 💩 DDP – Daily Dog Poop
+
+Kleine, verspielte Web-App (PWA): Hat der Hund heute schon? Ein großer Häufchen-Button,
+optional die Konsistenz auf einer sehr wissenschaftlichen Skala (🪨 Kieselstein bis 🌊 Schokobrunnen),
+wer wann eingetragen hat, Streak und Verlauf. Mehrere Leute pro Haushalt („Rudel“), mehrere Hunde,
+Einladung per Link. Jedes Rudel sieht nur seine eigenen Daten.
+
+**Technik:** Vite + React + TypeScript, Supabase (Login per Magic Link, Postgres mit Row Level Security, Realtime).
+
+## Ausprobieren ohne Setup (Demo-Modus)
+
+Ohne Supabase-Zugangsdaten läuft die App im Demo-Modus: alles wird nur im Browser gespeichert.
+
+```bash
+npm install
+npm run dev
+```
+
+Dann http://localhost:5173 öffnen.
+
+## Einrichten (ca. 15 Minuten)
+
+### 1. Supabase (Datenbank + Login, kostenlos)
+
+1. Auf [supabase.com](https://supabase.com) anmelden → **New project** (Region z. B. Frankfurt, Passwort egal, wird nicht gebraucht).
+2. Links **SQL Editor** → **New query** → den kompletten Inhalt von [`supabase/schema.sql`](supabase/schema.sql) einfügen → **Run**.
+3. **Project Settings → API**: die **Project URL** und den **anon / publishable key** kopieren.
+
+### 2. Hosting auf Vercel (kostenlos)
+
+1. Auf [vercel.com](https://vercel.com) mit GitHub anmelden → **Add New → Project** → dieses Repo importieren.
+2. Unter **Environment Variables** eintragen:
+   - `VITE_SUPABASE_URL` = Project URL aus Schritt 1.3
+   - `VITE_SUPABASE_ANON_KEY` = anon key aus Schritt 1.3
+3. **Deploy**. Du bekommst eine Adresse wie `https://ddp-xyz.vercel.app`.
+
+### 3. Login-Links auf deine Adresse zeigen lassen
+
+In Supabase: **Authentication → URL Configuration**
+- **Site URL**: deine Vercel-Adresse, z. B. `https://ddp-xyz.vercel.app`
+- **Redirect URLs**: dieselbe Adresse plus `http://localhost:5173` (für lokale Entwicklung)
+
+Fertig. Öffnen, E-Mail eingeben, Link in der Mail antippen, Rudel + Hund anlegen.
+
+### 4. Aufs Handy holen
+
+- **Android (Pixel):** Seite in Chrome öffnen → Menü ⋮ → **App installieren**.
+- **iPhone:** Seite in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
+
+> Tipp iPhone: Am besten erst im Safari anmelden und dann zum Home-Bildschirm hinzufügen. Falls die
+> installierte App wieder nach Login fragt, einfach dort nochmal den Link anfordern.
+
+### 5. Leute einladen
+
+Tab **Rudel → Jemanden einladen**. Der Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet,
+ist im Rudel. Freunde mit eigenem Hund legen einfach ihr eigenes Rudel an.
+
+## Optional
+
+- **Google-Login:** In Supabase unter Authentication → Providers → Google aktivieren (braucht eine Google-Cloud-OAuth-App),
+  dann in Vercel `VITE_ENABLE_GOOGLE=true` setzen und neu deployen.
+- **Mehr Login-Mails:** Supabase verschickt mit dem eingebauten Mailer nur wenige Mails pro Stunde. Für Familie
+  und Freunde reicht das; sonst unter Authentication → Emails → SMTP einen eigenen Mailversand eintragen.
+
+## Später geplant
+
+- Push-Benachrichtigung ans Rudel („Ivy hat geliefert!“)
+- Android-Homescreen-Widget mit denselben Daten
+
+## Struktur
+
+```
+supabase/schema.sql   Tabellen, Rechte (RLS), Funktionen für Rudel anlegen / Einladung annehmen
+src/api.ts            Datenzugriff (Supabase oder Demo-Modus)
+src/App.tsx           Alle Screens: Login, Einladung, Onboarding, Heute, Verlauf, Rudel
+src/Poop.tsx          Das Häufchen als SVG
+public/               Manifest, Icons, Service Worker
+```

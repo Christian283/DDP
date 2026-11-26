@@ -1,0 +1,327 @@
+// Datenzugriff. Mit Supabase-Konfiguration echt, sonst ein lokaler Demo-Modus
+// (alles nur im Browser gespeichert), damit man die App sofort ausprobieren kann.
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+export type Household = { id: string; name: string }
+export type Dog = { id: string; household_id: string; name: string; emoji: string }
+export type Poop = {
+  id: string
+  dog_id: string
+  household_id: string
+  logged_by: string
+  logged_at: string
+  consistency: number | null
+  note: string | null
+}
+export type Member = { user_id: string; role: string; display_name: string }
+export type User = { id: string; email: string | null }
+
+export interface Api {
+  demo: boolean
+  googleEnabled: boolean
+  getUser(): Promise<User | null>
+  onAuthChange(cb: (u: User | null) => void): () => void
+  signInWithEmail(email: string): Promise<void>
+  signInWithGoogle(): Promise<void>
+  signOut(): Promise<void>
+  getDisplayName(): Promise<string>
+  setDisplayName(name: string): Promise<void>
+  listHouseholds(): Promise<Household[]>
+  createHousehold(name: string, dogName: string): Promise<string>
+  renameHousehold(id: string, name: string): Promise<void>
+  leaveHousehold(id: string): Promise<void>
+  inviteInfo(token: string): Promise<string | null>
+  acceptInvite(token: string): Promise<string>
+  createInvite(householdId: string): Promise<string>
+  listMembers(householdId: string): Promise<Member[]>
+  listDogs(householdId: string): Promise<Dog[]>
+  addDog(householdId: string, name: string, emoji: string): Promise<void>
+  updateDog(id: string, name: string, emoji: string): Promise<void>
+  listPoops(householdId: string, since: Date): Promise<Poop[]>
+  addPoop(dog: Dog, consistency: number | null, note?: string): Promise<Poop>
+  updatePoop(id: string, consistency: number | null): Promise<void>
+  deletePoop(id: string): Promise<void>
+  subscribe(householdId: string, onChange: () => void): () => void
+}
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE === 'true'
+
+type Res = { data: unknown; error: { message: string } | null }
+function must<R extends Res>(res: R): Extract<R, { error: null }>['data'] {
+  if (res.error) throw new Error(res.error.message)
+  return res.data as Extract<R, { error: null }>['data']
+}
+
+function supabaseApi(sb: SupabaseClient): Api {
+  const uid = async () => {
+    const { data } = await sb.auth.getSession()
+    if (!data.session) throw new Error('Nicht angemeldet')
+    return data.session.user.id
+  }
+  return {
+    demo: false,
+    googleEnabled,
+    async getUser() {
+      const { data } = await sb.auth.getSession()
+      const u = data.session?.user
+      return u ? { id: u.id, email: u.email ?? null } : null
+    },
+    onAuthChange(cb) {
+      const { data } = sb.auth.onAuthStateChange((_e, s) =>
+        cb(s?.user ? { id: s.user.id, email: s.user.email ?? null } : null),
+      )
+      return () => data.subscription.unsubscribe()
+    },
+    async signInWithEmail(email) {
+      must(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.search } }))
+    },
+    async signInWithGoogle() {
+      must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.search } }))
+    },
+    async signOut() {
+      await sb.auth.signOut()
+    },
+    async getDisplayName() {
+      const id = await uid()
+      const d = must(await sb.from('profiles').select('display_name').eq('id', id).maybeSingle())
+      return d?.display_name ?? ''
+    },
+    async setDisplayName(name) {
+      const id = await uid()
+      must(await sb.from('profiles').update({ display_name: name }).eq('id', id))
+    },
+    async listHouseholds() {
+      return must(await sb.from('households').select('id,name').order('created_at')) ?? []
+    },
+    async createHousehold(name, dogName) {
+      return must(await sb.rpc('create_household', { household_name: name, dog_name: dogName })) as string
+    },
+    async renameHousehold(id, name) {
+      must(await sb.from('households').update({ name }).eq('id', id))
+    },
+    async leaveHousehold(id) {
+      const me = await uid()
+      must(await sb.from('household_members').delete().eq('household_id', id).eq('user_id', me))
+    },
+    async inviteInfo(token) {
+      const r = await sb.rpc('invite_info', { invite_token: token })
+      return r.error ? null : ((r.data as string | null) ?? null)
+    },
+    async acceptInvite(token) {
+      return must(await sb.rpc('accept_invite', { invite_token: token })) as string
+    },
+    async createInvite(householdId) {
+      const d = must(await sb.from('invites').insert({ household_id: householdId }).select('token').single())
+      return d.token as string
+    },
+    async listMembers(householdId) {
+      const ms = must(await sb.from('household_members').select('user_id,role').eq('household_id', householdId)) ?? []
+      const ps =
+        must(await sb.from('profiles').select('id,display_name').in('id', ms.map((m) => m.user_id))) ?? []
+      return ms.map((m) => ({
+        ...m,
+        display_name: ps.find((p) => p.id === m.user_id)?.display_name ?? 'Jemand',
+      }))
+    },
+    async listDogs(householdId) {
+      return must(await sb.from('dogs').select('*').eq('household_id', householdId).order('created_at')) ?? []
+    },
+    async addDog(householdId, name, emoji) {
+      must(await sb.from('dogs').insert({ household_id: householdId, name, emoji }))
+    },
+    async updateDog(id, name, emoji) {
+      must(await sb.from('dogs').update({ name, emoji }).eq('id', id))
+    },
+    async listPoops(householdId, since) {
+      return (
+        must(
+          await sb
+            .from('poops')
+            .select('*')
+            .eq('household_id', householdId)
+            .gte('logged_at', since.toISOString())
+            .order('logged_at', { ascending: false }),
+        ) ?? []
+      )
+    },
+    async addPoop(dog, consistency, note) {
+      return must(
+        await sb
+          .from('poops')
+          .insert({ dog_id: dog.id, household_id: dog.household_id, consistency, note: note || null })
+          .select('*')
+          .single(),
+      )
+    },
+    async updatePoop(id, consistency) {
+      must(await sb.from('poops').update({ consistency }).eq('id', id))
+    },
+    async deletePoop(id) {
+      must(await sb.from('poops').delete().eq('id', id))
+    },
+    subscribe(householdId, onChange) {
+      const ch = sb
+        .channel('poops-' + householdId)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'poops', filter: `household_id=eq.${householdId}` }, onChange)
+        .subscribe()
+      return () => {
+        sb.removeChannel(ch)
+      }
+    },
+  }
+}
+
+// ---------------- Demo-Modus (localStorage) ----------------
+
+type DemoDb = {
+  user: User | null
+  name: string
+  households: (Household & { members: Member[] })[]
+  dogs: Dog[]
+  poops: Poop[]
+  invites: Record<string, string>
+}
+const DEMO_KEY = 'ddp-demo-db'
+const rid = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
+
+function demoApi(): Api {
+  const load = (): DemoDb => {
+    try {
+      const raw = localStorage.getItem(DEMO_KEY)
+      if (raw) return JSON.parse(raw)
+    } catch {
+      /* ignore */
+    }
+    return { user: null, name: 'Du', households: [], dogs: [], poops: [], invites: {} }
+  }
+  let db = load()
+  const listeners = new Set<(u: User | null) => void>()
+  const changeListeners = new Set<() => void>()
+  const save = () => {
+    try {
+      localStorage.setItem(DEMO_KEY, JSON.stringify(db))
+    } catch {
+      /* ignore */
+    }
+    changeListeners.forEach((f) => f())
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 120))
+  return {
+    demo: true,
+    googleEnabled: false,
+    async getUser() {
+      return db.user
+    },
+    onAuthChange(cb) {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    async signInWithEmail(email) {
+      await tick()
+      db.user = { id: 'demo-user', email }
+      db.name = email.split('@')[0] || 'Du'
+      save()
+      listeners.forEach((f) => f(db.user))
+    },
+    async signInWithGoogle() {},
+    async signOut() {
+      db.user = null
+      save()
+      listeners.forEach((f) => f(null))
+    },
+    async getDisplayName() {
+      return db.name
+    },
+    async setDisplayName(name) {
+      db.name = name
+      db.households.forEach((h) => h.members.forEach((m) => m.user_id === db.user?.id && (m.display_name = name)))
+      save()
+    },
+    async listHouseholds() {
+      await tick()
+      return db.households.map(({ id, name }) => ({ id, name }))
+    },
+    async createHousehold(name, dogName) {
+      const id = rid()
+      db.households.push({ id, name, members: [{ user_id: db.user!.id, role: 'owner', display_name: db.name }] })
+      if (dogName.trim()) db.dogs.push({ id: rid(), household_id: id, name: dogName.trim(), emoji: '🐶' })
+      save()
+      return id
+    },
+    async renameHousehold(id, name) {
+      const h = db.households.find((x) => x.id === id)
+      if (h) h.name = name
+      save()
+    },
+    async leaveHousehold(id) {
+      db.households = db.households.filter((h) => h.id !== id)
+      save()
+    },
+    async inviteInfo(token) {
+      const hid = db.invites[token]
+      return db.households.find((h) => h.id === hid)?.name ?? null
+    },
+    async acceptInvite(token) {
+      const hid = db.invites[token]
+      if (!hid) throw new Error('Einladung ungültig oder abgelaufen')
+      return hid
+    },
+    async createInvite(householdId) {
+      const t = rid()
+      db.invites[t] = householdId
+      save()
+      return t
+    },
+    async listMembers(householdId) {
+      return db.households.find((h) => h.id === householdId)?.members ?? []
+    },
+    async listDogs(householdId) {
+      return db.dogs.filter((d) => d.household_id === householdId)
+    },
+    async addDog(householdId, name, emoji) {
+      db.dogs.push({ id: rid(), household_id: householdId, name, emoji })
+      save()
+    },
+    async updateDog(id, name, emoji) {
+      const d = db.dogs.find((x) => x.id === id)
+      if (d) Object.assign(d, { name, emoji })
+      save()
+    },
+    async listPoops(householdId, since) {
+      return db.poops
+        .filter((p) => p.household_id === householdId && new Date(p.logged_at) >= since)
+        .sort((a, b) => b.logged_at.localeCompare(a.logged_at))
+    },
+    async addPoop(dog, consistency, note) {
+      const p: Poop = {
+        id: rid(),
+        dog_id: dog.id,
+        household_id: dog.household_id,
+        logged_by: db.user!.id,
+        logged_at: new Date().toISOString(),
+        consistency,
+        note: note || null,
+      }
+      db.poops.push(p)
+      save()
+      return p
+    },
+    async updatePoop(id, consistency) {
+      const p = db.poops.find((x) => x.id === id)
+      if (p) p.consistency = consistency
+      save()
+    },
+    async deletePoop(id) {
+      db.poops = db.poops.filter((p) => p.id !== id)
+      save()
+    },
+    subscribe(_hid, onChange) {
+      changeListeners.add(onChange)
+      return () => changeListeners.delete(onChange)
+    },
+  }
+}
+
+export const api: Api = url && key ? supabaseApi(createClient(url, key)) : demoApi()

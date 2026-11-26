@@ -1,0 +1,180 @@
+-- DDP – Daily Dog Poop: Datenbank-Schema für Supabase
+-- Einmal komplett im Supabase SQL Editor ausführen.
+-- Jeder Haushalt sieht nur seine eigenen Daten (Row Level Security).
+
+-- ============ Tabellen ============
+
+create table public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  display_name text not null default 'Jemand',
+  created_at timestamptz not null default now()
+);
+
+create table public.households (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  created_by uuid not null references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
+create table public.household_members (
+  household_id uuid not null references public.households (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null default 'member' check (role in ('owner', 'member')),
+  joined_at timestamptz not null default now(),
+  primary key (household_id, user_id)
+);
+
+create table public.dogs (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households (id) on delete cascade,
+  name text not null,
+  emoji text not null default '🐶',
+  created_at timestamptz not null default now()
+);
+
+create table public.poops (
+  id uuid primary key default gen_random_uuid(),
+  dog_id uuid not null references public.dogs (id) on delete cascade,
+  household_id uuid not null references public.households (id) on delete cascade,
+  logged_by uuid not null references auth.users (id) default auth.uid(),
+  logged_at timestamptz not null default now(),
+  consistency smallint check (consistency between 1 and 5),
+  note text
+);
+create index poops_dog_time on public.poops (dog_id, logged_at desc);
+create index poops_household_time on public.poops (household_id, logged_at desc);
+
+create table public.invites (
+  token uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households (id) on delete cascade,
+  created_by uuid not null references auth.users (id) default auth.uid(),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '14 days'
+);
+
+-- ============ Hilfsfunktionen ============
+
+create or replace function public.is_member(hid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from household_members where household_id = hid and user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.shares_household(other uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from household_members a
+    join household_members b on a.household_id = b.household_id
+    where a.user_id = auth.uid() and b.user_id = other
+  );
+$$;
+
+-- Profil automatisch anlegen, wenn sich jemand das erste Mal anmeldet
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into profiles (id, display_name)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1))
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Haushalt + ersten Hund in einem Rutsch anlegen
+create or replace function public.create_household(household_name text, dog_name text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare hid uuid;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  insert into households (name, created_by) values (household_name, auth.uid()) returning id into hid;
+  insert into household_members (household_id, user_id, role) values (hid, auth.uid(), 'owner');
+  if coalesce(trim(dog_name), '') <> '' then
+    insert into dogs (household_id, name) values (hid, trim(dog_name));
+  end if;
+  return hid;
+end;
+$$;
+
+-- Einladung annehmen (Link enthält den Token)
+create or replace function public.accept_invite(invite_token uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare hid uuid;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select household_id into hid from invites where token = invite_token and expires_at > now();
+  if hid is null then raise exception 'Einladung ungültig oder abgelaufen'; end if;
+  insert into household_members (household_id, user_id) values (hid, auth.uid())
+  on conflict do nothing;
+  return hid;
+end;
+$$;
+
+-- Vorschau für den Einladungs-Screen (Name des Haushalts), ohne Mitglied zu sein
+create or replace function public.invite_info(invite_token uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select h.name from invites i join households h on h.id = i.household_id
+  where i.token = invite_token and i.expires_at > now();
+$$;
+
+-- ============ Row Level Security ============
+
+alter table public.profiles enable row level security;
+alter table public.households enable row level security;
+alter table public.household_members enable row level security;
+alter table public.dogs enable row level security;
+alter table public.poops enable row level security;
+alter table public.invites enable row level security;
+
+create policy "profiles: selbst oder Haushaltsmitglieder lesen" on public.profiles
+  for select using (id = auth.uid() or public.shares_household(id));
+create policy "profiles: eigenes Profil ändern" on public.profiles
+  for update using (id = auth.uid());
+
+create policy "households: Mitglieder lesen" on public.households
+  for select using (public.is_member(id));
+create policy "households: Mitglieder umbenennen" on public.households
+  for update using (public.is_member(id));
+
+create policy "members: Mitglieder sehen Mitglieder" on public.household_members
+  for select using (public.is_member(household_id));
+create policy "members: selbst austreten" on public.household_members
+  for delete using (user_id = auth.uid());
+
+create policy "dogs: Mitglieder lesen" on public.dogs
+  for select using (public.is_member(household_id));
+create policy "dogs: Mitglieder anlegen" on public.dogs
+  for insert with check (public.is_member(household_id));
+create policy "dogs: Mitglieder ändern" on public.dogs
+  for update using (public.is_member(household_id));
+create policy "dogs: Mitglieder löschen" on public.dogs
+  for delete using (public.is_member(household_id));
+
+create policy "poops: Mitglieder lesen" on public.poops
+  for select using (public.is_member(household_id));
+create policy "poops: Mitglieder eintragen" on public.poops
+  for insert with check (
+    public.is_member(household_id)
+    and logged_by = auth.uid()
+    and exists (select 1 from public.dogs d where d.id = dog_id and d.household_id = poops.household_id)
+  );
+create policy "poops: Mitglieder ändern" on public.poops
+  for update using (public.is_member(household_id));
+create policy "poops: Mitglieder löschen" on public.poops
+  for delete using (public.is_member(household_id));
+
+create policy "invites: Mitglieder lesen" on public.invites
+  for select using (public.is_member(household_id));
+create policy "invites: Mitglieder erstellen" on public.invites
+  for insert with check (public.is_member(household_id) and created_by = auth.uid());
+
+-- ============ Realtime (Live-Update bei allen im Haushalt) ============
+alter publication supabase_realtime add table public.poops;
