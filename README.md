@@ -68,6 +68,12 @@ Unter **Rudel → Einstellungen** kann jede Person für ihr Gerät „📍 Stand
 (der Browser fragt einmal um Erlaubnis). Der Eintrag zeigt dann eine kleine Karte. Dafür einmalig
 [`supabase/migrations/002_standort_unbekannt.sql`](supabase/migrations/002_standort_unbekannt.sql) im Supabase SQL Editor ausführen.
 
+## Push-Benachrichtigungen (optional)
+
+Wenn jemand einträgt, bekommen die anderen im Rudel „💩 Ivy hat gerade geliefert!“. Einmalige Einrichtung in Supabase:
+siehe [docs/PUSH.md](docs/PUSH.md). Danach schaltet jede Person sie unter **Rudel → Einstellungen** ein
+(iPhone: nur in der zum Home-Bildschirm hinzugefügten App, ab iOS 16.4).
+
 ## Login per Code (empfohlen fürs iPhone)
 
 Installierte Web-Apps auf dem iPhone öffnen den Mail-Link oft im Safari statt in der App. Deshalb kann man
@@ -83,7 +89,6 @@ Text der Mail zusätzlich `{{ .Token }}` einfügen, z. B. `Oder gib diesen Code 
 
 ## Später geplant
 
-- Push-Benachrichtigung ans Rudel („Ivy hat geliefert!“)
 - Android-Homescreen-Widget mit denselben Daten
 
 ## Struktur

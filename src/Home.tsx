@@ -231,6 +231,7 @@ function Today({
       setPop((n) => n + 1)
       setSheet({ mode: 'new', poop: p })
       if (locationOn()) attachLocation(p.id)
+      api.notifyPoop(p.id).catch(() => {}) // Push an die anderen im Rudel
       // Meilenstein feiern, wenn heute der erste Eintrag ist
       if (count === 0) {
         const next = streak(new Set([...days, todayKey]))

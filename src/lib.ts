@@ -13,7 +13,7 @@ export const consistencyOf = (v: number | null) => (v === 0 ? UNKNOWN : CONSISTE
 
 /** Freundliche Meldung, wenn die Datenbank noch nicht aktualisiert ist */
 export const dbUpdateHint = (msg: string) =>
-  /consistency_check|check constraint|lat|lng|column|schema cache/i.test(msg)
+  /consistency_check|check constraint|lat|lng|column|schema cache|push_subscriptions|save_push_subscription/i.test(msg)
     ? 'Dafür fehlt noch das Datenbank-Update (SQL in Supabase ausführen)'
     : msg
 
