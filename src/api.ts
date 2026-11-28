@@ -44,8 +44,15 @@ export interface Api {
   subscribe(householdId: string, onChange: () => void): () => void
 }
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Öffentliche Supabase-Zugangsdaten (publishable key, durch RLS geschützt).
+// Env-Variablen überschreiben diese Werte, falls gesetzt.
+const DEFAULT_SUPABASE_URL = 'https://maiipmglvyvizmbejxes.supabase.co'
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_qf5iwdoXdYmXq2sfbyPtnA_uKmdpAV0'
+
+const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
+const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim()
+const url = (envUrl || DEFAULT_SUPABASE_URL).replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
+const key = envKey || DEFAULT_SUPABASE_KEY
 const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE === 'true'
 
 type Res = { data: unknown; error: { message: string } | null }
