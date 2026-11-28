@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Dog, type Household, type Member } from './api'
-import { DOG_EMOJIS } from './lib'
+import { DOG_EMOJIS, dbUpdateHint } from './lib'
+import { disablePush, enablePush, pushEnabled, pushSupport } from './push'
 import { HH_KEY, LOC_KEY, errMsg, getPosition, locationOn, store, toast } from './ui'
 
 export function Pack({
@@ -32,6 +33,32 @@ export function Pack({
   const [leaving, setLeaving] = useState(false)
   const [loc, setLoc] = useState(locationOn())
   const [locBusy, setLocBusy] = useState(false)
+  const [push, setPush] = useState(false)
+  const [pushBusy, setPushBusy] = useState(false)
+  const support = pushSupport()
+
+  useEffect(() => {
+    pushEnabled().then(setPush).catch(() => {})
+  }, [])
+
+  const togglePush = async (on: boolean) => {
+    if (api.demo) return toast('Im Demo-Modus gibt es keine Benachrichtigungen')
+    setPushBusy(true)
+    try {
+      if (on) {
+        await enablePush()
+        setPush(true)
+        toast('🔔 Du bekommst jetzt Bescheid, wenn jemand anders einträgt')
+      } else {
+        await disablePush()
+        setPush(false)
+      }
+    } catch (e) {
+      toast(dbUpdateHint(errMsg(e)), { kind: 'error' })
+    } finally {
+      setPushBusy(false)
+    }
+  }
 
   const toggleLoc = async (on: boolean) => {
     if (!on) {
@@ -196,6 +223,27 @@ export function Pack({
             </small>
           </span>
         </label>
+        <label className={'toggle' + (support !== 'ok' ? ' off' : '')}>
+          <input
+            type="checkbox"
+            checked={push}
+            disabled={pushBusy || support !== 'ok'}
+            onChange={(e) => togglePush(e.target.checked)}
+          />
+          <span className="switch" />
+          <span>
+            🔔 Benachrichtigen, wenn andere eintragen
+            <small className="muted">
+              {pushBusy
+                ? 'Einen Moment …'
+                : support === 'ios-homescreen'
+                  ? 'Auf dem iPhone erst über Teilen → „Zum Home-Bildschirm“ installieren, dann dort einschalten.'
+                  : support === 'unsupported'
+                    ? 'Dieser Browser kann leider keine Benachrichtigungen.'
+                    : 'Nur auf diesem Gerät.'}
+            </small>
+          </span>
+        </label>
         <div className="actions">
           <button
             className="link"
@@ -210,7 +258,10 @@ export function Pack({
           >
             Weiteres Rudel anlegen
           </button>
-          <button className="link" onClick={() => api.signOut()}>
+          <button className="link" onClick={async () => {
+              await disablePush().catch(() => {}) // keine Nachrichten mehr an ein abgemeldetes Gerät
+              await api.signOut()
+            }}>
             Abmelden
           </button>
         </div>

@@ -45,6 +45,9 @@ export interface Api {
   addPoop(dog: Dog, consistency: number | null, note?: string | null, at?: string): Promise<Poop>
   updatePoop(id: string, patch: PoopPatch): Promise<void>
   removeDog(id: string): Promise<void>
+  savePushSub(sub: PushSubscriptionJSON): Promise<void>
+  deletePushSub(endpoint: string): Promise<void>
+  notifyPoop(poopId: string): Promise<void>
   verifyCode(email: string, code: string): Promise<void>
   deletePoop(id: string): Promise<void>
   subscribe(householdId: string, onChange: () => void): () => void
@@ -169,6 +172,17 @@ function supabaseApi(sb: SupabaseClient): Api {
     },
     async removeDog(id) {
       must(await sb.from('dogs').delete().eq('id', id))
+    },
+    async savePushSub(sub) {
+      must(await sb.rpc('save_push_subscription', { sub }))
+    },
+    async deletePushSub(endpoint) {
+      must(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint))
+    },
+    async notifyPoop(poopId) {
+      // Fehler hier sind nicht schlimm (z. B. Funktion noch nicht eingerichtet) – Eintrag ist ja gespeichert
+      const { error } = await sb.functions.invoke('notify', { body: { poop_id: poopId } })
+      if (error) console.warn('Push-Versand:', error.message)
     },
     async verifyCode(email, code) {
       must(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
@@ -336,6 +350,9 @@ function demoApi(): Api {
       save()
     },
     async verifyCode() {},
+    async savePushSub() {},
+    async deletePushSub() {},
+    async notifyPoop() {},
     async deletePoop(id) {
       db.poops = db.poops.filter((p) => p.id !== id)
       save()
