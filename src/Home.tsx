@@ -409,7 +409,8 @@ function History({
   const inRange = poops.filter((p) => new Date(p.logged_at) >= days[29])
   const total = inRange.length
   const missed = days.slice(1).filter((d) => !byDay.has(dayKey(d))).length
-  const rated = inRange.filter((p) => p.consistency != null)
+  const rated = inRange.filter((p) => p.consistency != null && p.consistency > 0)
+  const unknown = inRange.filter((p) => p.consistency === 0).length
   const dist = CONSISTENCY.map((c) => ({ ...c, n: rated.filter((p) => p.consistency === c.v).length }))
   const top = dist.reduce((a, b) => (b.n > a.n ? b : a), dist[0])
 
@@ -430,22 +431,27 @@ function History({
         </div>
       </section>
 
-      {rated.length > 0 && (
+      {(rated.length > 0 || unknown > 0) && (
         <section className="card">
           <h3>
-            Konsistenz <span className="muted small">· meistens {top.label}</span>
+            Konsistenz {top.n > 0 && <span className="muted small">· meistens {top.label}</span>}
           </h3>
           <div className="dist">
             {dist.map((c) => (
               <div key={c.v} className="dist-col" title={`${c.label}: ${c.n}`}>
                 <div className="bar-wrap">
-                  <div className={'bar c' + c.v} style={{ height: `${rated.length ? (c.n / Math.max(...dist.map((x) => x.n))) * 100 : 0}%` }} />
+                  <div className={'bar c' + c.v} style={{ height: `${rated.length ? (c.n / Math.max(1, ...dist.map((x) => x.n))) * 100 : 0}%` }} />
                 </div>
                 <b>{c.n}</b>
                 <ConsistencyIcon v={c.v} size={30} />
               </div>
             ))}
           </div>
+          {unknown > 0 && (
+            <p className="muted small center-text">
+              + {unknown}× 👻 unbekannt
+            </p>
+          )}
         </section>
       )}
 

@@ -6,7 +6,16 @@ export const CONSISTENCY = [
   { v: 5, emoji: '🌊', label: 'Schoko\u00ADbrunnen', hint: 'flüssig' },
 ] as const
 
-export const consistencyOf = (v: number | null) => CONSISTENCY.find((c) => c.v === v)
+/** 0 = nicht feststellbar (z. B. irgendwo im Gebüsch) */
+export const UNKNOWN = { v: 0, emoji: '👻', label: 'Unbekannt', hint: 'nicht gesehen' } as const
+
+export const consistencyOf = (v: number | null) => (v === 0 ? UNKNOWN : CONSISTENCY.find((c) => c.v === v))
+
+/** Freundliche Meldung, wenn die Datenbank noch nicht aktualisiert ist */
+export const dbUpdateHint = (msg: string) =>
+  /consistency_check|check constraint|lat|lng|column|schema cache/i.test(msg)
+    ? 'Dafür fehlt noch das Datenbank-Update (SQL in Supabase ausführen)'
+    : msg
 
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
@@ -93,7 +102,7 @@ type Rated = { logged_at: string; consistency: number | null }
 /** Freundlicher Gesundheits-Hinweis, falls auffällig. poops: neueste zuerst. */
 export function healthHint(name: string, poops: Rated[], now = new Date()) {
   const recent = poops.filter((p) => now.getTime() - new Date(p.logged_at).getTime() < 48 * 3600e3)
-  const rated = recent.filter((p) => p.consistency != null)
+  const rated = recent.filter((p) => p.consistency != null && p.consistency > 0)
   const runny = rated.filter((p) => p.consistency === 5).length
   if (runny >= 2) return `${name} hatte in den letzten 2 Tagen ${runny}× Schokobrunnen. Viel Wasser anbieten und im Auge behalten – wenn's nicht besser wird, lieber zum Tierarzt.`
   const hard = rated.slice(0, 2)

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { api, type Dog, type Poop as PoopT } from './api'
 import { ConsistencyIcon } from './ConsistencyIcon'
-import { CONSISTENCY, time, toLocalInput } from './lib'
+import { CONSISTENCY, UNKNOWN, dbUpdateHint, time, toLocalInput } from './lib'
 import { MiniMap, errMsg, toast } from './ui'
 
 export type SheetState =
@@ -56,7 +56,7 @@ export function EntrySheet({
     try {
       await api.updatePoop(poop.id, { consistency: v })
     } catch (e) {
-      toast('Konsistenz nicht gespeichert: ' + errMsg(e), { kind: 'error' })
+      toast('Konsistenz nicht gespeichert: ' + dbUpdateHint(errMsg(e)), { kind: 'error' })
       reload()
     }
   }
@@ -86,7 +86,7 @@ export function EntrySheet({
         close()
       }
     } catch (e) {
-      toast('Speichern fehlgeschlagen: ' + errMsg(e), { kind: 'error' })
+      toast('Speichern fehlgeschlagen: ' + dbUpdateHint(errMsg(e)), { kind: 'error' })
       reload()
       setBusy(false)
     }
@@ -151,6 +151,18 @@ export function EntrySheet({
             </button>
           ))}
         </div>
+        <button
+          className={'unknown' + (consistency === 0 ? ' on' : '')}
+          onClick={() =>
+            state.mode === 'new' && !expanded ? quickRate(0) : setConsistency(consistency === 0 ? null : 0)
+          }
+          aria-pressed={consistency === 0}
+        >
+          <ConsistencyIcon v={0} size={34} />
+          <span>
+            <b>{UNKNOWN.label}</b> <small>· liegt irgendwo im Gebüsch</small>
+          </span>
+        </button>
 
         {expanded ? (
           <div className="fields">

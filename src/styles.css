@@ -317,3 +317,13 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .toggle input:checked + .switch { background: var(--ok); }
 .toggle input:checked + .switch::after { transform: translateX(18px); }
 .toggle input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.unknown {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 2px 0 6px; padding: 6px 12px;
+  border: 2px dashed var(--line); background: none; border-radius: 16px; text-align: left;
+  animation: rise 0.35s 0.28s cubic-bezier(.2,1.4,.4,1) backwards; transition: border-color 0.15s, background 0.15s;
+}
+.unknown small { color: var(--muted); }
+.unknown.on { border-style: solid; border-color: var(--accent); background: #fde7d6; }
+@media (prefers-color-scheme: dark) { .unknown.on { background: #4a2c1a; } }
+.unknown svg .ghosty, .ci svg .ghosty { animation: haunt 2.4s ease-in-out infinite; }
+@keyframes haunt { 0%,100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }

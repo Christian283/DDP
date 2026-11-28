@@ -28,6 +28,26 @@ export function ConsistencyIcon({ v, size = 40 }: { v: number; size?: number }) 
   const s = { width: size, height: size, viewBox: '0 0 64 64', 'aria-hidden': true } as const
   const stroke = { stroke: '#4a2a12', strokeWidth: 2.5, strokeLinejoin: 'round' as const }
   switch (v) {
+    case 0: // Unbekannt: Häufchen-Geist
+      return (
+        <svg {...s}>
+          <g className="ghosty">
+            <path
+              d="M14 56V30a18 18 0 0 1 36 0v26l-6-5-6 5-6-5-6 5-6-5z"
+              fill="#fbf6ee"
+              stroke="#b9a48c"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <path d="M32 6c-3 4 5 6 2 10" fill="none" stroke="#b9a48c" strokeWidth="2.5" strokeLinecap="round" />
+            <ellipse cx="25.5" cy="31" rx="3.4" ry="4.4" fill={INK} />
+            <ellipse cx="38.5" cy="31" rx="3.4" ry="4.4" fill={INK} />
+            <ellipse cx="32" cy="42" rx="3" ry="3.6" fill={INK} />
+            <ellipse cx="21" cy="38" rx="3" ry="1.6" fill="#f3b3a5" opacity=".7" />
+            <ellipse cx="43" cy="38" rx="3" ry="1.6" fill="#f3b3a5" opacity=".7" />
+          </g>
+        </svg>
+      )
     case 1: // Ziegelstein
       return (
         <svg {...s}>

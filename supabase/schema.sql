@@ -39,7 +39,7 @@ create table public.poops (
   household_id uuid not null references public.households (id) on delete cascade,
   logged_by uuid not null references auth.users (id) default auth.uid(),
   logged_at timestamptz not null default now(),
-  consistency smallint check (consistency between 1 and 5),
+  consistency smallint check (consistency between 0 and 5), -- 0 = unbekannt
   note text,
   lat double precision,
   lng double precision

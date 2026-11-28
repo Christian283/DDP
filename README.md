@@ -66,7 +66,7 @@ ist im Rudel. Freunde mit eigenem Hund legen einfach ihr eigenes Rudel an.
 
 Unter **Rudel → Einstellungen** kann jede Person für ihr Gerät „📍 Standort beim Eintragen speichern“ einschalten
 (der Browser fragt einmal um Erlaubnis). Der Eintrag zeigt dann eine kleine Karte. Dafür einmalig
-[`supabase/migrations/002_standort.sql`](supabase/migrations/002_standort.sql) im Supabase SQL Editor ausführen.
+[`supabase/migrations/002_standort_unbekannt.sql`](supabase/migrations/002_standort_unbekannt.sql) im Supabase SQL Editor ausführen.
 
 ## Login per Code (empfohlen fürs iPhone)
 
