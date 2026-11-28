@@ -79,9 +79,11 @@ export default function App() {
         token={invite}
         onDone={async (newHid) => {
           store(INVITE_KEY, null)
-          setInvite(null)
-          if (newHid) setHid(newHid)
+          if (newHid) store(HH_KEY, newHid)
+          // erst Rudel neu laden, dann wechseln – sonst zeigt Main ein Rudel, das noch nicht in der Liste ist
           await loadHouseholds()
+          if (newHid) setHid(newHid)
+          setInvite(null)
         }}
       />
     )
@@ -94,21 +96,22 @@ export default function App() {
       </div>
     )
   if (!households) return <Splash />
-  if (households.length === 0 || !hid)
+  const household = households.find((h) => h.id === hid) ?? households[0]
+  if (!household)
     return (
       <Onboarding
         onCreated={async (id) => {
-          setHid(id)
           await loadHouseholds()
+          setHid(id)
         }}
       />
     )
 
   return (
     <Main
-      key={hid}
+      key={household.id}
       households={households}
-      household={households.find((h) => h.id === hid)!}
+      household={household}
       onSwitch={setHid}
       reloadHouseholds={loadHouseholds}
     />
