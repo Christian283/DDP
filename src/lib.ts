@@ -37,11 +37,35 @@ export function streak(daysWithPoop: Set<string>) {
   return n
 }
 
+const pick = <T,>(xs: readonly T[], salt: number) => {
+  const k = dayKey(new Date())
+  let h = salt
+  for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return xs[h % xs.length]
+}
+
+/** Status-Text, wechselt täglich (aber nicht bei jedem Neuladen). */
 export function statusText(name: string, count: number) {
-  if (count === 0) return { title: 'Noch nix heute', sub: `${name} hält sich noch bedeckt.` }
-  if (count === 1) return { title: `${name} hat geliefert!`, sub: 'Mission erfüllt. 🎉' }
-  if (count === 2) return { title: 'Doppelpack!', sub: `${name} ist heute fleißig.` }
-  return { title: `${count}× – Rekordverdächtig!`, sub: `${name} ist in absoluter Topform.` }
+  if (count === 0)
+    return {
+      title: pick(['Noch nix heute', 'Bisher Funkstille', 'Warten auf Lieferung', 'Noch alles drin'], 1),
+      sub: pick(
+        [
+          `${name} hält sich noch bedeckt.`,
+          `${name} lässt sich Zeit.`,
+          `Bereit, wenn ${name} es ist.`,
+          `${name} sucht noch den perfekten Platz.`,
+        ],
+        2,
+      ),
+    }
+  if (count === 1)
+    return {
+      title: pick([`${name} hat geliefert!`, 'Mission erfüllt!', 'Paket zugestellt!', 'Erledigt!'], 3),
+      sub: pick(['Bravo! 🎉', 'Alles im grünen Bereich. 🌿', 'Pünktlich wie die Bahn. Fast. 🚆', `Gut gemacht, ${name}! 🦴`], 4),
+    }
+  if (count === 2) return { title: 'Doppelpack!', sub: pick([`${name} ist heute fleißig.`, 'Zwei auf einen Streich.', 'Bonus-Runde! ✌️'], 5) }
+  return { title: `${count}× – Rekordverdächtig!`, sub: pick([`${name} ist in absoluter Topform.`, 'Da läuft ja was. 🏃', 'Die Tüten-Industrie dankt.'], 6) }
 }
 
 export const DOG_EMOJIS = ['🐶', '🐕', '🦮', '🐩', '🐕‍🦺', '🐺', '🦊', '🐾']

@@ -229,6 +229,14 @@ function Today({
       setPoops((ps) => (ps.some((x) => x.id === p.id) ? ps : [p, ...ps]))
       setPop((n) => n + 1)
       setSheet({ mode: 'new', poop: p })
+      // Meilenstein feiern, wenn heute der erste Eintrag ist
+      if (count === 0) {
+        const next = streak(new Set([...days, todayKey]))
+        if ([3, 7, 14, 30, 50, 100, 365].includes(next)) {
+          setTimeout(() => toast(`🏆 ${next} Tage am Stück! ${dog.name} ist eine Maschine.`), 700)
+          navigator.vibrate?.([40, 60, 40, 60, 80])
+        }
+      }
     } catch (e) {
       toast('Eintragen fehlgeschlagen: ' + errMsg(e), { kind: 'error' })
     } finally {
@@ -367,6 +375,7 @@ function History({
   setPoops: React.Dispatch<React.SetStateAction<PoopT[]>>
 }) {
   const [sheet, setSheet] = useState<SheetState | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const days = Array.from({ length: 30 }, (_, i) => addDays(startOfDay(new Date()), -i))
   const byDay = new Map<string, PoopT[]>()
   poops.forEach((p) => {
@@ -439,9 +448,11 @@ function History({
         ＋ Vergessen? Häufchen nachtragen
       </button>
 
-      {days.map((d) => {
-        const list = byDay.get(dayKey(d))
-        if (!list) return null
+      {days
+        .filter((d) => byDay.has(dayKey(d)))
+        .slice(0, showAll ? 30 : 7)
+        .map((d) => {
+        const list = byDay.get(dayKey(d))!
         return (
           <section key={dayKey(d)} className="card">
             <h3>
@@ -455,6 +466,11 @@ function History({
           </section>
         )
       })}
+      {!showAll && days.filter((d) => byDay.has(dayKey(d))).length > 7 && (
+        <button className="secondary" onClick={() => setShowAll(true)}>
+          Ältere Tage anzeigen
+        </button>
+      )}
       {total === 0 && <p className="muted center-text">Noch keine Einträge für {dog.name}.</p>}
 
       {sheet && (

@@ -1,7 +1,7 @@
 # 💩 DDP – Daily Dog Poop
 
 Kleine, verspielte Web-App (PWA): Hat der Hund heute schon? Ein großer Häufchen-Button,
-optional die Konsistenz auf einer sehr wissenschaftlichen Skala (🪨 Kieselstein bis 🌊 Schokobrunnen),
+optional die Konsistenz auf einer sehr wissenschaftlichen Skala (🧱 Ziegelstein bis 🌊 Schokobrunnen),
 wer wann eingetragen hat, Streak und Verlauf. Mehrere Leute pro Haushalt („Rudel“), mehrere Hunde,
 Einladung per Link. Jedes Rudel sieht nur seine eigenen Daten.
 
@@ -54,6 +54,19 @@ Fertig. Öffnen, E-Mail eingeben, Link in der Mail antippen, Rudel + Hund anlege
 
 Tab **Rudel → Jemanden einladen**. Der Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet,
 ist im Rudel. Freunde mit eigenem Hund legen einfach ihr eigenes Rudel an.
+
+## Bedienung
+
+- **Antippen** des großen Häufchens: Eintrag. Danach Konsistenz wählen, überspringen oder „Ups, aus Versehen“ (macht es rückgängig).
+- **Gedrückt halten**: letzten Eintrag von heute bearbeiten.
+- **Eintrag antippen** (Heute oder Verlauf): Konsistenz, Uhrzeit, Notiz ändern oder löschen (mit „Wiederherstellen“).
+- **Verlauf → Nachtragen**: vergessene Häufchen mit Uhrzeit nachtragen.
+
+## Login per Code (empfohlen fürs iPhone)
+
+Installierte Web-Apps auf dem iPhone öffnen den Mail-Link oft im Safari statt in der App. Deshalb kann man
+auch den Code aus der Mail eingeben. Dafür in Supabase unter **Authentication → Emails → Magic Link** im
+Text der Mail zusätzlich `{{ .Token }}` einfügen, z. B. `Oder gib diesen Code in der App ein: {{ .Token }}`.
 
 ## Optional
 
