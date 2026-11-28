@@ -13,6 +13,7 @@ export type Poop = {
   consistency: number | null
   note: string | null
 }
+export type PoopPatch = Partial<Pick<Poop, 'consistency' | 'note' | 'logged_at'>>
 export type Member = { user_id: string; role: string; display_name: string }
 export type User = { id: string; email: string | null }
 
@@ -38,8 +39,10 @@ export interface Api {
   addDog(householdId: string, name: string, emoji: string): Promise<void>
   updateDog(id: string, name: string, emoji: string): Promise<void>
   listPoops(householdId: string, since: Date): Promise<Poop[]>
-  addPoop(dog: Dog, consistency: number | null, note?: string): Promise<Poop>
-  updatePoop(id: string, consistency: number | null): Promise<void>
+  addPoop(dog: Dog, consistency: number | null, note?: string | null, at?: string): Promise<Poop>
+  updatePoop(id: string, patch: PoopPatch): Promise<void>
+  removeDog(id: string): Promise<void>
+  verifyCode(email: string, code: string): Promise<void>
   deletePoop(id: string): Promise<void>
   subscribe(householdId: string, onChange: () => void): () => void
 }
@@ -153,17 +156,19 @@ function supabaseApi(sb: SupabaseClient): Api {
         ) ?? []
       )
     },
-    async addPoop(dog, consistency, note) {
-      return must(
-        await sb
-          .from('poops')
-          .insert({ dog_id: dog.id, household_id: dog.household_id, consistency, note: note || null })
-          .select('*')
-          .single(),
-      )
+    async addPoop(dog, consistency, note, at) {
+      const row: Record<string, unknown> = { dog_id: dog.id, household_id: dog.household_id, consistency, note: note || null }
+      if (at) row.logged_at = at
+      return must(await sb.from('poops').insert(row).select('*').single())
     },
-    async updatePoop(id, consistency) {
-      must(await sb.from('poops').update({ consistency }).eq('id', id))
+    async updatePoop(id, patch) {
+      must(await sb.from('poops').update(patch).eq('id', id))
+    },
+    async removeDog(id) {
+      must(await sb.from('dogs').delete().eq('id', id))
+    },
+    async verifyCode(email, code) {
+      must(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
     },
     async deletePoop(id) {
       must(await sb.from('poops').delete().eq('id', id))
@@ -172,6 +177,8 @@ function supabaseApi(sb: SupabaseClient): Api {
       const ch = sb
         .channel('poops-' + householdId)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'poops', filter: `household_id=eq.${householdId}` }, onChange)
+        // Löschungen kommen bei Supabase nicht durch einen Filter, daher separat (ohne Filter) lauschen
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'poops' }, onChange)
         .subscribe()
       return () => {
         sb.removeChannel(ch)
@@ -301,13 +308,13 @@ function demoApi(): Api {
         .filter((p) => p.household_id === householdId && new Date(p.logged_at) >= since)
         .sort((a, b) => b.logged_at.localeCompare(a.logged_at))
     },
-    async addPoop(dog, consistency, note) {
+    async addPoop(dog, consistency, note, at) {
       const p: Poop = {
         id: rid(),
         dog_id: dog.id,
         household_id: dog.household_id,
         logged_by: db.user!.id,
-        logged_at: new Date().toISOString(),
+        logged_at: at ?? new Date().toISOString(),
         consistency,
         note: note || null,
       }
@@ -315,11 +322,17 @@ function demoApi(): Api {
       save()
       return p
     },
-    async updatePoop(id, consistency) {
+    async updatePoop(id, patch) {
       const p = db.poops.find((x) => x.id === id)
-      if (p) p.consistency = consistency
+      if (p) Object.assign(p, patch)
       save()
     },
+    async removeDog(id) {
+      db.dogs = db.dogs.filter((d) => d.id !== id)
+      db.poops = db.poops.filter((p) => p.dog_id !== id)
+      save()
+    },
+    async verifyCode() {},
     async deletePoop(id) {
       db.poops = db.poops.filter((p) => p.id !== id)
       save()
@@ -331,4 +344,6 @@ function demoApi(): Api {
   }
 }
 
-export const api: Api = url && key ? supabaseApi(createClient(url, key)) : demoApi()
+// VITE_DEMO=true erzwingt den Demo-Modus (lokales Testen ohne Login)
+const forceDemo = import.meta.env.VITE_DEMO === 'true'
+export const api: Api = url && key && !forceDemo ? supabaseApi(createClient(url, key)) : demoApi()

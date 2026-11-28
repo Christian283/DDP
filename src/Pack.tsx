@@ -1,0 +1,283 @@
+import { useEffect, useState } from 'react'
+import { api, type Dog, type Household, type Member } from './api'
+import { DOG_EMOJIS } from './lib'
+import { HH_KEY, errMsg, store, toast } from './ui'
+
+export function Pack({
+  household,
+  households,
+  dogs,
+  members,
+  me,
+  reload,
+  reloadHouseholds,
+  onSwitch,
+}: {
+  household: Household
+  households: Household[]
+  dogs: Dog[]
+  members: Member[]
+  me: string
+  reload: () => Promise<void>
+  reloadHouseholds: () => Promise<void>
+  onSwitch: (id: string) => void
+}) {
+  const [link, setLink] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [newDog, setNewDog] = useState('')
+  const [newEmoji, setNewEmoji] = useState('🐶')
+  const [myName, setMyName] = useState('')
+  const [hhName, setHhName] = useState(household.name)
+  const [saved, setSaved] = useState('')
+  const [leaving, setLeaving] = useState(false)
+
+  useEffect(() => {
+    api.getDisplayName().then(setMyName).catch(() => {})
+  }, [])
+
+  const flash = (s: string) => {
+    setSaved(s)
+    setTimeout(() => setSaved(''), 1500)
+  }
+
+  const run = async (what: string, f: () => Promise<void>) => {
+    try {
+      await f()
+    } catch (e) {
+      toast(`${what} fehlgeschlagen: ${errMsg(e)}`, { kind: 'error' })
+    }
+  }
+
+  const makeInvite = () =>
+    run('Einladung', async () => {
+      const t = await api.createInvite(household.id)
+      const l = `${location.origin}/?invite=${t}`
+      setLink(l)
+      if (navigator.share) {
+        navigator.share({ title: 'DDP', text: `Komm in unser Rudel „${household.name}“ bei DDP 💩`, url: l }).catch(() => {})
+      }
+    })
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      toast('Kopieren ging nicht – Link bitte manuell markieren', { kind: 'error' })
+    }
+  }
+
+  return (
+    <main>
+      <section className="card">
+        <h3>Hunde</h3>
+        <ul className="plain">
+          {dogs.map((d) => (
+            <DogRow key={d.id} dog={d} onSaved={reload} canRemove={dogs.length > 1} />
+          ))}
+        </ul>
+        <form
+          className="inline"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!newDog.trim()) return
+            run('Hund anlegen', async () => {
+              await api.addDog(household.id, newDog.trim(), newEmoji)
+              setNewDog('')
+              await reload()
+              toast(`${newEmoji} ${newDog.trim()} ist jetzt im Rudel!`)
+            })
+          }}
+        >
+          <select value={newEmoji} onChange={(e) => setNewEmoji(e.target.value)} aria-label="Emoji">
+            {DOG_EMOJIS.map((e) => (
+              <option key={e}>{e}</option>
+            ))}
+          </select>
+          <input placeholder={dogs.length ? 'Weiterer Hund' : 'Name des Hundes'} value={newDog} onChange={(e) => setNewDog(e.target.value)} />
+          <button className="secondary" aria-label="Hund hinzufügen">
+            +
+          </button>
+        </form>
+      </section>
+
+      <section className="card">
+        <h3>Rudelmitglieder</h3>
+        <ul className="plain">
+          {members.map((m) => (
+            <li key={m.user_id}>
+              <span className="avatar">{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>
+              {m.display_name}
+              {m.user_id === me && <span className="muted"> (du)</span>}
+              {m.role === 'owner' && <span className="pill">Chef</span>}
+            </li>
+          ))}
+        </ul>
+        <button className="primary" onClick={makeInvite}>
+          Jemanden einladen
+        </button>
+        {link && (
+          <div className="invite">
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <button className="secondary" onClick={copy}>
+              {copied ? 'Kopiert ✓' : 'Kopieren'}
+            </button>
+            <p className="muted small">Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet, ist im Rudel.</p>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <h3>Einstellungen</h3>
+        <form
+          className="inline"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!myName.trim()) return
+            run('Speichern', async () => {
+              await api.setDisplayName(myName.trim())
+              await reload()
+              flash('name')
+            })
+          }}
+        >
+          <label className="grow">
+            Dein Name
+            <input value={myName} maxLength={30} onChange={(e) => setMyName(e.target.value)} />
+          </label>
+          <button className="secondary">{saved === 'name' ? '✓' : 'Speichern'}</button>
+        </form>
+        <form
+          className="inline"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!hhName.trim()) return
+            run('Speichern', async () => {
+              await api.renameHousehold(household.id, hhName.trim())
+              await reloadHouseholds()
+              flash('hh')
+            })
+          }}
+        >
+          <label className="grow">
+            Name des Rudels
+            <input value={hhName} maxLength={40} onChange={(e) => setHhName(e.target.value)} />
+          </label>
+          <button className="secondary">{saved === 'hh' ? '✓' : 'Speichern'}</button>
+        </form>
+        <div className="actions">
+          <button
+            className="link"
+            onClick={() =>
+              run('Rudel anlegen', async () => {
+                const id = await api.createHousehold('Neues Rudel', '')
+                await reloadHouseholds()
+                onSwitch(id)
+                toast('Neues Rudel angelegt – gib ihm unten einen Namen und füge einen Hund hinzu')
+              })
+            }
+          >
+            Weiteres Rudel anlegen
+          </button>
+          <button className="link" onClick={() => api.signOut()}>
+            Abmelden
+          </button>
+        </div>
+        {leaving ? (
+          <div className="confirm">
+            <span>„{household.name}“ wirklich verlassen?</span>
+            <button
+              className="danger"
+              onClick={() =>
+                run('Verlassen', async () => {
+                  await api.leaveHousehold(household.id)
+                  store(HH_KEY, null)
+                  await reloadHouseholds()
+                })
+              }
+            >
+              Ja, verlassen
+            </button>
+            <button className="link" onClick={() => setLeaving(false)}>
+              Nein
+            </button>
+          </div>
+        ) : (
+          <button className="link danger-link" onClick={() => setLeaving(true)}>
+            Rudel verlassen
+          </button>
+        )}
+        {households.length > 1 && <p className="muted small">Du bist in {households.length} Rudeln. Wechseln oben über den Namen.</p>}
+      </section>
+      <p className="muted small center-text">DDP v0.2 · mit 💩 gemacht</p>
+    </main>
+  )
+}
+
+function DogRow({ dog, onSaved, canRemove }: { dog: Dog; onSaved: () => Promise<void>; canRemove: boolean }) {
+  const [edit, setEdit] = useState(false)
+  const [name, setName] = useState(dog.name)
+  const [emoji, setEmoji] = useState(dog.emoji)
+  const [confirm, setConfirm] = useState(false)
+  if (!edit)
+    return (
+      <li>
+        <span className="dog-emoji">{dog.emoji}</span> {dog.name}{' '}
+        <button className="link" onClick={() => setEdit(true)}>
+          bearbeiten
+        </button>
+      </li>
+    )
+  return (
+    <li>
+      <form
+        className="inline"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          try {
+            await api.updateDog(dog.id, name.trim() || dog.name, emoji)
+            setEdit(false)
+            await onSaved()
+          } catch (err) {
+            toast('Speichern fehlgeschlagen: ' + errMsg(err), { kind: 'error' })
+          }
+        }}
+      >
+        <select value={emoji} onChange={(e) => setEmoji(e.target.value)} aria-label="Emoji">
+          {DOG_EMOJIS.map((e) => (
+            <option key={e}>{e}</option>
+          ))}
+        </select>
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="secondary">✓</button>
+      </form>
+      {canRemove &&
+        (confirm ? (
+          <div className="confirm">
+            <span>{dog.name} samt allen Einträgen entfernen?</span>
+            <button
+              className="danger"
+              onClick={async () => {
+                try {
+                  await api.removeDog(dog.id)
+                  await onSaved()
+                } catch (err) {
+                  toast('Entfernen fehlgeschlagen: ' + errMsg(err), { kind: 'error' })
+                }
+              }}
+            >
+              Entfernen
+            </button>
+            <button className="link" onClick={() => setConfirm(false)}>
+              Nein
+            </button>
+          </div>
+        ) : (
+          <button className="link danger-link" onClick={() => setConfirm(true)}>
+            Hund entfernen
+          </button>
+        ))}
+    </li>
+  )
+}
