@@ -5,7 +5,7 @@ Alles passiert im Supabase-Dashboard deines Projekts. Du brauchst kein Terminal.
 ## Schritt 1: SQL ausführen
 
 1. Links **SQL Editor** öffnen und auf **New query** klicken.
-2. Den kompletten Inhalt von [`supabase/migrations/003_push.sql`](../supabase/migrations/003_push.sql) einfügen und **Run** drücken.
+2. Den kompletten Inhalt von [`supabase/migrations/003_push.sql`](../supabase/migrations/003_push.sql) und danach [`004_push_fix.sql`](../supabase/migrations/004_push_fix.sql) einfügen und **Run** drücken.
 3. Hast du **update-2.sql** (Standort und Geist) noch nicht ausgeführt? Dann mach das gleich mit.
 
 ## Schritt 2: Schlüssel als Secrets eintragen
