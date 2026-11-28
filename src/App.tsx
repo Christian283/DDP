@@ -42,6 +42,7 @@ export default function App() {
   const [households, setHouseholds] = useState<Household[] | null>(null)
   const [invite, setInvite] = useState<string | null>(store(INVITE_KEY))
   const [hid, setHid] = useState<string | null>(store(HH_KEY))
+  const [loadErr, setLoadErr] = useState('')
 
   useEffect(() => {
     api.getUser().then(setUser)
@@ -49,7 +50,14 @@ export default function App() {
   }, [])
 
   const loadHouseholds = useCallback(async () => {
-    const hs = await api.listHouseholds()
+    let hs: Household[]
+    try {
+      hs = await api.listHouseholds()
+      setLoadErr('')
+    } catch (e) {
+      setLoadErr(e instanceof Error ? e.message : String(e))
+      return
+    }
     setHouseholds(hs)
     setHid((cur) => (cur && hs.some((h) => h.id === cur) ? cur : (hs[0]?.id ?? null)))
   }, [])
@@ -76,6 +84,14 @@ export default function App() {
           await loadHouseholds()
         }}
       />
+    )
+  if (loadErr)
+    return (
+      <div className="center">
+        <Poop size={72} />
+        <p className="error">Daten konnten nicht geladen werden: {loadErr}</p>
+        <button onClick={() => loadHouseholds()}>Nochmal versuchen</button>
+      </div>
     )
   if (!households) return <Splash />
   if (households.length === 0 || !hid)

@@ -178,3 +178,13 @@ create policy "invites: Mitglieder erstellen" on public.invites
 
 -- ============ Realtime (Live-Update bei allen im Haushalt) ============
 alter publication supabase_realtime add table public.poops;
+
+-- ============ Rechte für API-Rollen ============
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+
+-- Einladungsname vor dem Login anzeigen
+grant execute on function public.invite_info(uuid) to anon;
