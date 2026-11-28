@@ -18,8 +18,9 @@ import {
 } from './lib'
 import { Pack } from './Pack'
 import { Poop } from './Poop'
-import { Burst, DOG_KEY, errMsg, store, toast, useLongPress } from './ui'
+import { Burst, DOG_KEY, errMsg, getPosition, locationOn, store, toast, useLongPress } from './ui'
 
+let locSchemaMissing = false // nur einmal pro Sitzung meckern, falls die Spalten noch fehlen
 type Tab = 'today' | 'history' | 'pack'
 // Tab merken, wenn Main beim Rudelwechsel neu aufgebaut wird
 let lastTab: Tab = 'today'
@@ -229,6 +230,7 @@ function Today({
       setPoops((ps) => (ps.some((x) => x.id === p.id) ? ps : [p, ...ps]))
       setPop((n) => n + 1)
       setSheet({ mode: 'new', poop: p })
+      if (locationOn()) attachLocation(p.id)
       // Meilenstein feiern, wenn heute der erste Eintrag ist
       if (count === 0) {
         const next = streak(new Set([...days, todayKey]))
@@ -241,6 +243,27 @@ function Today({
       toast('Eintragen fehlgeschlagen: ' + errMsg(e), { kind: 'error' })
     } finally {
       setBusy(false)
+    }
+  }
+
+  // Standort im Hintergrund nachreichen, damit das Eintragen nicht wartet
+  const attachLocation = async (id: string) => {
+    const pos = await getPosition()
+    if (!pos) return toast('📍 Standort nicht verfügbar – Eintrag ist trotzdem gespeichert')
+    try {
+      await api.updatePoop(id, pos)
+      setPoops((ps) => ps.map((x) => (x.id === id ? { ...x, ...pos } : x)))
+    } catch (e) {
+      const m = errMsg(e)
+      const schema = /lat|lng|column|schema/i.test(m)
+      if (schema && locSchemaMissing) return
+      if (schema) locSchemaMissing = true
+      toast(
+        schema
+          ? '📍 Standort kann erst nach dem Datenbank-Update gespeichert werden'
+          : 'Standort nicht gespeichert: ' + m,
+        { kind: 'error' },
+      )
     }
   }
 
@@ -352,6 +375,7 @@ function Entry({ p, who, onOpen }: { p: PoopT; who: string; onOpen: () => void }
           {c ? c.label : <span className="muted">+ Konsistenz</span>}
           {p.note && <small className="note">„{p.note}“</small>}
         </span>
+        {p.lat != null && <span className="pin" title="mit Standort">📍</span>}
         <span className="who">{who}</span>
         <span className="chev">›</span>
       </button>

@@ -40,7 +40,9 @@ create table public.poops (
   logged_by uuid not null references auth.users (id) default auth.uid(),
   logged_at timestamptz not null default now(),
   consistency smallint check (consistency between 1 and 5),
-  note text
+  note text,
+  lat double precision,
+  lng double precision
 );
 create index poops_dog_time on public.poops (dog_id, logged_at desc);
 create index poops_household_time on public.poops (household_id, logged_at desc);

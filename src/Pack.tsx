@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Dog, type Household, type Member } from './api'
 import { DOG_EMOJIS } from './lib'
-import { HH_KEY, errMsg, store, toast } from './ui'
+import { HH_KEY, LOC_KEY, errMsg, getPosition, locationOn, store, toast } from './ui'
 
 export function Pack({
   household,
@@ -30,6 +30,26 @@ export function Pack({
   const [hhName, setHhName] = useState(household.name)
   const [saved, setSaved] = useState('')
   const [leaving, setLeaving] = useState(false)
+  const [loc, setLoc] = useState(locationOn())
+  const [locBusy, setLocBusy] = useState(false)
+
+  const toggleLoc = async (on: boolean) => {
+    if (!on) {
+      store(LOC_KEY, null)
+      setLoc(false)
+      return
+    }
+    setLocBusy(true)
+    const pos = await getPosition(15000) // löst die Erlaubnis-Abfrage des Browsers aus
+    setLocBusy(false)
+    if (!pos) {
+      toast('Standort nicht erlaubt oder nicht verfügbar. Erlaubnis in den Browser-Einstellungen prüfen.', { kind: 'error' })
+      return
+    }
+    store(LOC_KEY, 'on')
+    setLoc(true)
+    toast('📍 Ab jetzt wird beim Eintragen der Standort gespeichert')
+  }
 
   useEffect(() => {
     api.getDisplayName().then(setMyName).catch(() => {})
@@ -166,6 +186,16 @@ export function Pack({
           </label>
           <button className="secondary">{saved === 'hh' ? '✓' : 'Speichern'}</button>
         </form>
+        <label className="toggle">
+          <input type="checkbox" checked={loc} disabled={locBusy} onChange={(e) => toggleLoc(e.target.checked)} />
+          <span className="switch" />
+          <span>
+            📍 Standort beim Eintragen speichern
+            <small className="muted">
+              {locBusy ? 'Frage Standort ab …' : 'Nur auf diesem Gerät. Sichtbar für dein Rudel.'}
+            </small>
+          </span>
+        </label>
         <div className="actions">
           <button
             className="link"

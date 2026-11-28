@@ -4,6 +4,36 @@ import { useEffect, useRef, useState } from 'react'
 export const INVITE_KEY = 'ddp-pending-invite'
 export const HH_KEY = 'ddp-household'
 export const DOG_KEY = 'ddp-dog'
+export const LOC_KEY = 'ddp-location'
+
+export const locationOn = () => store(LOC_KEY) === 'on'
+
+/** Aktueller Standort oder null (abgelehnt, nicht verfügbar, zu langsam). */
+export function getPosition(timeout = 10000): Promise<{ lat: number; lng: number } | null> {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null)
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout, maximumAge: 60_000 },
+    )
+  })
+}
+
+export const mapsLink = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+
+export function MiniMap({ lat, lng }: { lat: number; lng: number }) {
+  const d = 0.0025
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${lng - d * 1.6},${lat - d},${lng + d * 1.6},${lat + d}&layer=mapnik&marker=${lat},${lng}`
+  return (
+    <div className="minimap">
+      <iframe title="Standort" src={src} loading="lazy" />
+      <a href={mapsLink(lat, lng)} target="_blank" rel="noreferrer">
+        📍 In Karten öffnen
+      </a>
+    </div>
+  )
+}
 
 export function store(k: string, v?: string | null) {
   try {

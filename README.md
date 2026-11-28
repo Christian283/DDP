@@ -62,6 +62,12 @@ ist im Rudel. Freunde mit eigenem Hund legen einfach ihr eigenes Rudel an.
 - **Eintrag antippen** (Heute oder Verlauf): Konsistenz, Uhrzeit, Notiz ändern oder löschen (mit „Wiederherstellen“).
 - **Verlauf → Nachtragen**: vergessene Häufchen mit Uhrzeit nachtragen.
 
+## Standort (optional)
+
+Unter **Rudel → Einstellungen** kann jede Person für ihr Gerät „📍 Standort beim Eintragen speichern“ einschalten
+(der Browser fragt einmal um Erlaubnis). Der Eintrag zeigt dann eine kleine Karte. Dafür einmalig
+[`supabase/migrations/002_standort.sql`](supabase/migrations/002_standort.sql) im Supabase SQL Editor ausführen.
+
 ## Login per Code (empfohlen fürs iPhone)
 
 Installierte Web-Apps auf dem iPhone öffnen den Mail-Link oft im Safari statt in der App. Deshalb kann man

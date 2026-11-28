@@ -12,8 +12,11 @@ export type Poop = {
   logged_at: string
   consistency: number | null
   note: string | null
+  /** optionaler GPS-Standort (Spalten kommen per SQL-Migration 002) */
+  lat?: number | null
+  lng?: number | null
 }
-export type PoopPatch = Partial<Pick<Poop, 'consistency' | 'note' | 'logged_at'>>
+export type PoopPatch = Partial<Pick<Poop, 'consistency' | 'note' | 'logged_at' | 'lat' | 'lng'>>
 export type Member = { user_id: string; role: string; display_name: string }
 export type User = { id: string; email: string | null }
 

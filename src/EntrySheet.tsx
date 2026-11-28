@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { api, type Dog, type Poop as PoopT } from './api'
 import { ConsistencyIcon } from './ConsistencyIcon'
 import { CONSISTENCY, time, toLocalInput } from './lib'
-import { errMsg, toast } from './ui'
+import { MiniMap, errMsg, toast } from './ui'
 
 export type SheetState =
   | { mode: 'new'; poop: PoopT }
@@ -154,6 +154,27 @@ export function EntrySheet({
 
         {expanded ? (
           <div className="fields">
+            {poop?.lat != null && poop.lng != null && (
+              <>
+                <MiniMap lat={poop.lat} lng={poop.lng} />
+                <button
+                  className="link small"
+                  onClick={async () => {
+                    patchLocal(poop.id, { lat: null, lng: null })
+                    close()
+                    try {
+                      await api.updatePoop(poop.id, { lat: null, lng: null })
+                      toast('Standort entfernt')
+                    } catch (e) {
+                      toast('Ging nicht: ' + errMsg(e), { kind: 'error' })
+                      reload()
+                    }
+                  }}
+                >
+                  Standort entfernen
+                </button>
+              </>
+            )}
             <label>
               Wann?
               <input
