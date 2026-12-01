@@ -346,7 +346,10 @@ function Today({
               <Entry key={p.id} p={p} who={nameOf(p.logged_by)} onOpen={() => setSheet({ mode: 'edit', poop: p })} />
             ))}
           </ul>
-          <p className="muted small">Eintrag antippen zum Bearbeiten oder Löschen.</p>
+          {/* Hinweis nur, solange noch eine Konsistenz fehlt – der Geist (0) ist eine endgültige Wahl */}
+          {today.some((p) => p.consistency == null) && (
+            <p className="muted small">Eintrag antippen, um die Konsistenz nachzutragen.</p>
+          )}
         </section>
       )}
 
