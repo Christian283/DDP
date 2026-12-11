@@ -354,3 +354,14 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 @media (prefers-reduced-motion: reduce) {
   .plop, .stack-item, .blink, .day.yes .dot, .log .ci svg, .wobble, .bob { animation: none !important; }
 }
+
+/* ---- Weihnachtszeit ---- */
+.snow { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; animation: fade 0.6s reverse 11.8s forwards; }
+.snow span {
+  position: absolute; top: -12px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 4px rgba(120, 90, 60, 0.35); animation: snowfall linear both;
+}
+@keyframes snowfall { to { transform: translate(var(--drift), 105vh); } }
+.hat { transform-box: fill-box; transform-origin: 20% 100%; animation: hatwiggle 4s ease-in-out infinite; }
+@keyframes hatwiggle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } .hat { animation: none !important; } }

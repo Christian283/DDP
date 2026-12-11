@@ -1,5 +1,16 @@
+import { isXmas } from './Season'
 // Handgezeichnetes Häufchen (SVG), damit es überall gleich aussieht.
-export function Poop({ size = 120, ghost = false, happy = true }: { size?: number; ghost?: boolean; happy?: boolean }) {
+export function Poop({
+  size = 120,
+  ghost = false,
+  happy = true,
+  hat = isXmas(),
+}: {
+  size?: number
+  ghost?: boolean
+  happy?: boolean
+  hat?: boolean
+}) {
   const fill = ghost ? 'var(--card)' : 'url(#pg)'
   const stroke = ghost ? 'var(--ghost)' : '#5a3418'
   return (
@@ -11,7 +22,7 @@ export function Poop({ size = 120, ghost = false, happy = true }: { size?: numbe
         </linearGradient>
       </defs>
       <g fill={fill} stroke={stroke} strokeWidth="3.5" strokeLinejoin="round" strokeDasharray={ghost ? '7 6' : undefined}>
-        <path d="M62 12c-4 8 10 12 6 20" fill="none" strokeLinecap="round" />
+        {!hat && <path d="M62 12c-4 8 10 12 6 20" fill="none" strokeLinecap="round" />}
         <rect x="14" y="78" width="92" height="30" rx="15" />
         <rect x="24" y="54" width="72" height="28" rx="14" />
         <rect x="36" y="32" width="48" height="26" rx="13" />
@@ -32,6 +43,15 @@ export function Poop({ size = 120, ghost = false, happy = true }: { size?: numbe
             strokeLinecap="round"
           />
           <ellipse cx="54" cy="38" rx="9" ry="3.5" fill="#fff" opacity=".25" />
+        </g>
+      )}
+      {hat && (
+        // Weihnachtsmütze, leicht schief aufgesetzt
+        <g className="hat" opacity={ghost ? 0.5 : 1} strokeLinejoin="round" strokeLinecap="round">
+          <path d="M40 36C44 18 62 6 82 8c6 1 10 4 12 9-8-3-14 0-16 6l4 13z" fill="#d6372b" stroke="#8e1f17" strokeWidth="3" />
+          <path d="M60 14c6-3 13-4 19-2" fill="none" stroke="#fff" strokeWidth="2.5" opacity=".35" />
+          <rect x="34" y="31" width="54" height="13" rx="6.5" fill="#fffaf3" stroke="#c9b8a4" strokeWidth="2.5" />
+          <circle cx="95" cy="19" r="7" fill="#fffaf3" stroke="#c9b8a4" strokeWidth="2.5" />
         </g>
       )}
     </svg>
