@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Household, type User } from './api'
 import { Main } from './Home'
 import { Poop } from './Poop'
+import { Snow } from './Season'
 import { HH_KEY, INVITE_KEY, Toaster, errMsg, store } from './ui'
 
 // Einladungs-Token aus der URL merken (überlebt den Login-Redirect)
@@ -17,6 +18,7 @@ export default function App() {
       <DemoBanner />
       <Screens />
       <Toaster />
+      <Snow />
     </>
   )
 }

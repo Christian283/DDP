@@ -114,7 +114,6 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 @keyframes badge { from { transform: scale(0); } }
 .last { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
 .stack { display: flex; align-items: flex-end; justify-content: center; }
-.stack svg + svg { margin-left: -14px; }
 .badge {
   position: absolute; top: 10px; right: 14px; background: var(--accent); color: #fff;
   font-weight: 800; font-size: 1.2rem; width: 44px; height: 44px; border-radius: 50%;
@@ -328,3 +327,41 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .unknown svg .ghosty, .ci svg .ghosty { animation: haunt 2.4s ease-in-out infinite; }
 @keyframes haunt { 0%,100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
 .toggle.off { opacity: 0.65; cursor: default; }
+
+/* ---- Häufchen-Animationen (v0.3) ---- */
+/* Eintragen: fällt von oben rein, staucht beim Aufprall, federt nach – dann sanftes Wackeln */
+.plop { transform-origin: 50% 95%; animation: plop 0.75s cubic-bezier(.3,.7,.4,1), wobble 3s 0.75s ease-in-out infinite; }
+@keyframes plop {
+  0% { transform: translateY(-70px) scale(0.8, 1.15); opacity: 0; }
+  35% { transform: translateY(0) scale(0.9, 1.1); opacity: 1; }
+  50% { transform: translateY(0) scale(1.22, 0.78); }
+  68% { transform: translateY(-8px) scale(0.94, 1.06); }
+  84% { transform: translateY(0) scale(1.05, 0.96); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+/* Mehrere Häufchen tanzen leicht versetzt */
+.stack-item { display: inline-block; transform-origin: 50% 95%; animation: squish 2.4s ease-in-out infinite; }
+.stack-item + .stack-item { margin-left: -14px; }
+@keyframes squish { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.04, 0.95); } }
+/* Ab und zu blinzeln */
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 4.5s 1.2s infinite; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* Wochenleiste: heutiger Punkt hüpft, sobald er sich füllt */
+.day.yes .dot { animation: dotplop 0.5s cubic-bezier(.2,1.8,.4,1); }
+@keyframes dotplop { 0% { transform: scale(0.2); } 60% { transform: scale(1.18, 0.88); } 100% { transform: scale(1); } }
+/* Konsistenz-Icon im Heute-Log springt beim Nachtragen kurz rein */
+.log .ci svg { animation: jelly 0.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .plop, .stack-item, .blink, .day.yes .dot, .log .ci svg, .wobble, .bob { animation: none !important; }
+}
+
+/* ---- Weihnachtszeit ---- */
+.snow { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; animation: fade 0.6s reverse 11.8s forwards; }
+.snow span {
+  position: absolute; top: -12px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 4px rgba(120, 90, 60, 0.35); animation: snowfall linear both;
+}
+@keyframes snowfall { to { transform: translate(var(--drift), 105vh); } }
+.hat { transform-box: fill-box; transform-origin: 20% 100%; animation: hatwiggle 4s ease-in-out infinite; }
+@keyframes hatwiggle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } .hat { animation: none !important; } }
