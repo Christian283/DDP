@@ -18,10 +18,12 @@ export function Poop({ size = 120, ghost = false, happy = true }: { size?: numbe
       </g>
       {!ghost && (
         <g>
-          <ellipse cx="46" cy="66" rx="6.5" ry="7.5" fill="#fff" />
-          <ellipse cx="74" cy="66" rx="6.5" ry="7.5" fill="#fff" />
-          <circle cx="47.5" cy="67.5" r="3.4" fill="#2a1608" />
-          <circle cx="75.5" cy="67.5" r="3.4" fill="#2a1608" />
+          <g className="blink">
+            <ellipse cx="46" cy="66" rx="6.5" ry="7.5" fill="#fff" />
+            <ellipse cx="74" cy="66" rx="6.5" ry="7.5" fill="#fff" />
+            <circle cx="47.5" cy="67.5" r="3.4" fill="#2a1608" />
+            <circle cx="75.5" cy="67.5" r="3.4" fill="#2a1608" />
+          </g>
           <path
             d={happy ? 'M46 88q14 12 28 0' : 'M48 93q12 -7 24 0'}
             fill="none"

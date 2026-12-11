@@ -283,13 +283,16 @@ function Today({
             disabled={busy}
             aria-label="Häufchen eintragen (gedrückt halten zum Bearbeiten)"
           >
-            <div key={pop} className={pop ? 'pop' : count ? 'wobble' : 'bob'}>
+            {/* Beim Eintragen: Häufchen plumpst rein (Squash & Stretch), danach wieder sanftes Wackeln */}
+            <div key={pop} className={pop ? 'plop' : count ? 'wobble' : 'bob'}>
               {count === 0 ? (
                 <Poop size={150} ghost />
               ) : (
                 <div className={'stack n' + Math.min(count, 3)}>
                   {Array.from({ length: Math.min(count, 3) }, (_, i) => (
-                    <Poop key={i} size={count === 1 ? 150 : count === 2 ? 110 : 84} />
+                    <span key={i} className="stack-item" style={{ animationDelay: `${i * 0.6}s` }}>
+                      <Poop size={count === 1 ? 150 : count === 2 ? 110 : 84} />
+                    </span>
                   ))}
                 </div>
               )}
@@ -331,7 +334,7 @@ function Today({
         <div className="week">
           {week.map(({ d, n, today: isToday }) => (
             <div key={d.toISOString()} className={'day' + (n ? ' yes' : '') + (isToday ? ' now' : '')}>
-              <div className="dot">{n ? (n > 1 ? n : '💩') : ''}</div>
+              <div className="dot" key={n ? 'y' + n : 'n'}>{n ? (n > 1 ? n : '💩') : ''}</div>
               <small>{isToday ? 'heute' : weekday(d)}</small>
             </div>
           ))}
@@ -374,7 +377,9 @@ function Entry({ p, who, onOpen }: { p: PoopT; who: string; onOpen: () => void }
     <li>
       <button className="entry" onClick={onOpen}>
         <span className="t">{time(p.logged_at)}</span>
-        <span className="ci">{c ? <ConsistencyIcon v={c.v} size={30} /> : <span className="ci-empty">?</span>}</span>
+        <span className="ci" key={c ? c.v : 'x'}>
+          {c ? <ConsistencyIcon v={c.v} size={30} /> : <span className="ci-empty">?</span>}
+        </span>
         <span className="c">
           {c ? c.label : <span className="muted">+ Konsistenz</span>}
           {p.note && <small className="note">„{p.note}“</small>}
