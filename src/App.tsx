@@ -249,15 +249,15 @@ function Login({ invite }: { invite: string | null }) {
             />
           </label>
           <label>
-            Zugangscode
+            Zugangscode oder Passwort
             <input
               required
-              autoCapitalize="characters"
+              autoCapitalize="none"
               autoCorrect="off"
               autoComplete="current-password"
               spellCheck={false}
               placeholder="ABCD-EFGH"
-              className="mono"
+              className="codefield"
               value={pw}
               onChange={(e) => setPw(e.target.value)}
             />
@@ -268,7 +268,7 @@ function Login({ invite }: { invite: string | null }) {
           {err && <p className="error">{err}</p>}
           <p className="muted small">
             Den Code bekommst du von jemandem, der DDP schon nutzt. Beim nächsten Mal meldest du dich mit derselben E-Mail und
-            demselben Code an.
+            demselben Code an. Wer ein eigenes Passwort festgelegt hat, gibt hier das Passwort ein.
           </p>
           <div className="links">
             <button type="button" className="link" onClick={() => go('mail')}>
