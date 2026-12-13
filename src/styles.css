@@ -458,8 +458,9 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .or { text-align: center; margin: 12px 0 4px; }
 .code input { font-size: 1.5rem; letter-spacing: 0.3em; text-align: center; }
 .links { display: flex; justify-content: space-between; gap: 12px; }
-.pw { position: relative; }
-.pw input { padding-right: 48px; }
-.eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin-top: 3px; background: none; border: none; font-size: 1.1rem; padding: 6px; }
+
+
 .links { flex-wrap: wrap; }
 .account { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+.mono { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.15em; text-transform: uppercase; }
+.codes li { display: flex; align-items: center; gap: 10px; } .codes .mono { flex: 1; }

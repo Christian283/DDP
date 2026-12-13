@@ -2,31 +2,31 @@
 
 Die App kann jetzt drei Arten von Login:
 
-1. **Benutzername + Passwort** (Standard, ganz ohne Mail) – braucht **Teil 0** (1 Minute).
-2. **Code per Mail** (für alle, die kein Passwort wollen) – braucht **Teil A** (2 Minuten).
+1. **E-Mail + Zugangscode** (Standard, ganz ohne Mail) – braucht **Teil 0** (2 Minuten).
+2. **Code per Mail** (für alle ohne Zugangscode) – braucht **Teil A** (2 Minuten).
 3. **Mit Google anmelden** – braucht **Teil B** (ca. 10 Minuten), optional.
 
-## Teil 0: Benutzername + Passwort freischalten (1 Minute, wichtig)
+## Teil 0: Zugangscodes freischalten (2 Minuten, wichtig)
 
 1. [supabase.com/dashboard](https://supabase.com/dashboard) → Projekt öffnen.
-2. Links **Authentication** → **Sign In / Providers** → Abschnitt **Email**.
-3. **Confirm email** ausschalten → **Save**.
-   (Benutzernamen sind intern Schein-Adressen wie `anna@ddp-jade.vercel.app`. Damit Supabase dorthin
-   keine Bestätigungsmail schicken will, muss das aus sein. „Allow new users to sign up“ muss an bleiben.)
+2. Links **SQL Editor** → **New query** → Inhalt von `update-6-zugangscodes.sql`
+   (im Repo `supabase/migrations/006_zugangscodes.sql`) einfügen → **Run**.
+3. Links **Authentication** → **Sign In / Providers** → Abschnitt **Email** → **Confirm email** ausschalten → **Save**.
+   („Allow new users to sign up“ muss an bleiben.) Sonst will Supabase beim ersten Login mit Code eine Bestätigungsmail schicken.
 
-### Leute hinzufügen
+### So läuft es
 
-- **Am einfachsten:** In der App **Rudel → Jemanden einladen**, Link schicken. Die Person öffnet ihn,
-  tippt **Konto anlegen**, wählt Benutzername + Passwort – fertig und gleich im Rudel.
-- **Komplett manuell (du legst Benutzername + Passwort fest):** Supabase → **Authentication → Users →
-  Add user → Create new user**. E-Mail: `benutzername@ddp-jade.vercel.app` (Benutzername klein, z. B.
-  `oma@ddp-jade.vercel.app`), Passwort eintragen, **Auto Confirm User** anhaken. Der Person dann
-  Benutzername (`oma`) + Passwort geben. Ins Rudel kommt sie danach über deinen Einladungslink.
+- Du: **Rudel → Zugangscode für Freunde → Code erzeugen**. Der Code (z. B. `QDBC-6RCX`) wird gleich zum Teilen angeboten.
+- Freund/Freundin: App öffnen, **E-Mail + Code** eingeben → **Los geht's** → Hund eintragen → eigenes Rudel fertig.
+- Beim nächsten Mal oder auf einem anderen Gerät: wieder dieselbe E-Mail + derselbe Code. Der Code ist ab dann
+  das Passwort dieser Person. Jeder Code geht nur für eine Person; in der Liste siehst du, welche benutzt sind.
+- Ins **eigene** Rudel holst du Leute weiterhin per Einladungslink (Rudel → Jemanden einladen). Gib ihnen dazu
+  am besten auch einen Zugangscode, dann brauchen sie keine Mail.
 
-### Du selbst (bisher mit Mail angemeldet)
+### Du selbst am Desktop (bisher mit Mail angemeldet)
 
-Am Handy in der App: **Rudel → Einstellungen → 🔑 Passwort festlegen**. Danach meldest du dich am Desktop
-mit deiner **E-Mail-Adresse + diesem Passwort** an – keine Mail nötig.
+Am Handy in der App: **Rudel → Einstellungen → 🔑 Eigenes Passwort / Code festlegen**, z. B. ein Passwort
+deiner Wahl. Danach am Desktop: deine **E-Mail** + dieses Passwort ins Feld „Zugangscode“ – fertig, ohne Mail.
 
 ## Teil A: Code in die Login-Mail (2 Minuten, wichtig)
 

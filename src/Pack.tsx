@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, loginLabel, type Dog, type Household, type Member } from './api'
+import { api, prettyCode, type AccessCode, type Dog, type Household, type Member } from './api'
 import { DOG_EMOJIS, dbUpdateHint } from './lib'
 import { disablePush, enablePush, pushEnabled, pushSupport } from './push'
 import { HH_KEY, LOC_KEY, errMsg, getPosition, locationOn, store, toast } from './ui'
@@ -174,6 +174,8 @@ export function Pack({
           </div>
         )}
       </section>
+
+      <AccessCodes />
 
       <section className="card">
         <h3>Einstellungen</h3>
@@ -371,7 +373,7 @@ function Account() {
   const [pw, setPw] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    api.getUser().then((u) => setWho(loginLabel(u?.email ?? null)))
+    api.getUser().then((u) => setWho(u?.email ?? ''))
   }, [])
   return (
     <div className="account">
@@ -387,7 +389,7 @@ function Account() {
             setBusy(true)
             try {
               await api.setPassword(pw)
-              toast('Passwort gespeichert 🔑 – du kannst dich jetzt überall mit „' + who + '“ und Passwort anmelden')
+              toast('Gespeichert 🔑 – du kannst dich jetzt überall mit deiner E-Mail und diesem Passwort anmelden')
               setPw('')
               setOpen(false)
             } catch (err) {
@@ -407,9 +409,93 @@ function Account() {
         </form>
       ) : (
         <button className="link" onClick={() => setOpen(true)}>
-          🔑 Passwort festlegen / ändern
+          🔑 Eigenes Passwort / Code festlegen
         </button>
       )}
     </div>
+  )
+}
+
+/** Zugangscodes für Leute mit eigenem Hund: E-Mail + Code eingeben, eigenes Rudel anlegen */
+function AccessCodes() {
+  const [codes, setCodes] = useState<AccessCode[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState('')
+  const load = () =>
+    api
+      .listAccessCodes()
+      .then(setCodes)
+      .catch(() => setCodes([]))
+  useEffect(() => {
+    load()
+  }, [])
+
+  const shareText = (c: string) =>
+    `Hier dein Zugang zu DDP 💩: ${location.origin} öffnen, deine E-Mail und diesen Code eingeben: ${prettyCode(c)}`
+
+  const share = async (c: string) => {
+    const text = shareText(c)
+    try {
+      if (navigator.share) await navigator.share({ text })
+      else {
+        await navigator.clipboard.writeText(text)
+        setCopied(c)
+      }
+    } catch {
+      /* abgebrochen */
+    }
+  }
+
+  return (
+    <section className="card">
+      <h3>Zugangscode für Freunde</h3>
+      <p className="muted small">
+        Für Leute mit eigenem Hund: Sie geben ihre E-Mail und den Code ein und legen ihr eigenes Rudel an – ganz ohne Mail.
+        Jeder Code geht einmal.
+      </p>
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            const c = await api.createAccessCode()
+            await load()
+            await share(c)
+          } catch (e) {
+            toast(dbUpdateHint(errMsg(e)), { kind: 'error' })
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        Code erzeugen
+      </button>
+      {!!codes?.length && (
+        <ul className="plain codes">
+          {codes.map((c) => (
+            <li key={c.code}>
+              <span className={'mono' + (c.used_at ? ' muted' : '')}>{prettyCode(c.code)}</span>
+              {c.used_at ? (
+                <span className="pill">benutzt</span>
+              ) : (
+                <>
+                  <button className="link" onClick={() => share(c.code)}>
+                    {copied === c.code ? 'Kopiert ✓' : 'Teilen'}
+                  </button>
+                  <button
+                    className="link"
+                    aria-label="Code löschen"
+                    onClick={() => api.deleteAccessCode(c.code).then(load).catch((e) => toast(errMsg(e), { kind: 'error' }))}
+                  >
+                    ✕
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
