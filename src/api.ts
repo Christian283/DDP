@@ -17,6 +17,16 @@ export type Poop = {
   lng?: number | null
 }
 export type PoopPatch = Partial<Pick<Poop, 'consistency' | 'note' | 'logged_at' | 'lat' | 'lng'>>
+export type Weight = {
+  id: string
+  dog_id: string
+  household_id: string
+  logged_by: string
+  measured_at: string
+  weight_kg: number
+  note: string | null
+}
+export type WeightPatch = Partial<Pick<Weight, 'weight_kg' | 'measured_at' | 'note'>>
 export type Member = { user_id: string; role: string; display_name: string }
 export type User = { id: string; email: string | null }
 
@@ -51,6 +61,10 @@ export interface Api {
   verifyCode(email: string, code: string): Promise<void>
   deletePoop(id: string): Promise<void>
   subscribe(householdId: string, onChange: () => void): () => void
+  listWeights(householdId: string): Promise<Weight[]>
+  addWeight(dog: Dog, kg: number, at?: string, note?: string | null): Promise<Weight>
+  updateWeight(id: string, patch: WeightPatch): Promise<void>
+  deleteWeight(id: string): Promise<void>
 }
 
 // Öffentliche Supabase-Zugangsdaten (publishable key, durch RLS geschützt).
@@ -190,6 +204,30 @@ function supabaseApi(sb: SupabaseClient): Api {
     async deletePoop(id) {
       must(await sb.from('poops').delete().eq('id', id))
     },
+    async listWeights(householdId) {
+      const rows =
+        must(
+          await sb
+            .from('dog_weights')
+            .select('*')
+            .eq('household_id', householdId)
+            .order('measured_at', { ascending: false }),
+        ) ?? []
+      // numeric kommt von PostgREST als String
+      return rows.map((r) => ({ ...r, weight_kg: Number(r.weight_kg) }))
+    },
+    async addWeight(dog, kg, at, note) {
+      const row: Record<string, unknown> = { dog_id: dog.id, household_id: dog.household_id, weight_kg: kg, note: note || null }
+      if (at) row.measured_at = at
+      const r = must(await sb.from('dog_weights').insert(row).select('*').single())
+      return { ...r, weight_kg: Number(r.weight_kg) }
+    },
+    async updateWeight(id, patch) {
+      must(await sb.from('dog_weights').update(patch).eq('id', id))
+    },
+    async deleteWeight(id) {
+      must(await sb.from('dog_weights').delete().eq('id', id))
+    },
     subscribe(householdId, onChange) {
       const ch = sb
         .channel('poops-' + householdId)
@@ -212,6 +250,7 @@ type DemoDb = {
   households: (Household & { members: Member[] })[]
   dogs: Dog[]
   poops: Poop[]
+  weights?: Weight[]
   invites: Record<string, string>
 }
 const DEMO_KEY = 'ddp-demo-db'
@@ -347,6 +386,7 @@ function demoApi(): Api {
     async removeDog(id) {
       db.dogs = db.dogs.filter((d) => d.id !== id)
       db.poops = db.poops.filter((p) => p.dog_id !== id)
+      db.weights = (db.weights ?? []).filter((w) => w.dog_id !== id)
       save()
     },
     async verifyCode() {},
@@ -355,6 +395,34 @@ function demoApi(): Api {
     async notifyPoop() {},
     async deletePoop(id) {
       db.poops = db.poops.filter((p) => p.id !== id)
+      save()
+    },
+    async listWeights(householdId) {
+      return (db.weights ?? [])
+        .filter((w) => w.household_id === householdId)
+        .sort((a, b) => b.measured_at.localeCompare(a.measured_at))
+    },
+    async addWeight(dog, kg, at, note) {
+      const w: Weight = {
+        id: rid(),
+        dog_id: dog.id,
+        household_id: dog.household_id,
+        logged_by: db.user!.id,
+        measured_at: at ?? new Date().toISOString(),
+        weight_kg: kg,
+        note: note || null,
+      }
+      db.weights = [...(db.weights ?? []), w]
+      save()
+      return w
+    },
+    async updateWeight(id, patch) {
+      const w = db.weights?.find((x) => x.id === id)
+      if (w) Object.assign(w, patch)
+      save()
+    },
+    async deleteWeight(id) {
+      db.weights = (db.weights ?? []).filter((w) => w.id !== id)
       save()
     },
     subscribe(_hid, onChange) {

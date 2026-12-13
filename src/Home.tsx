@@ -18,10 +18,11 @@ import {
 } from './lib'
 import { Pack } from './Pack'
 import { Poop } from './Poop'
+import { Weight } from './Weight'
 import { Burst, DOG_KEY, errMsg, getPosition, locationOn, store, toast, useLongPress } from './ui'
 
 let locSchemaMissing = false // nur einmal pro Sitzung meckern, falls die Spalten noch fehlen
-type Tab = 'today' | 'history' | 'pack'
+type Tab = 'today' | 'history' | 'weight' | 'pack'
 // Tab merken, wenn Main beim Rudelwechsel neu aufgebaut wird
 let lastTab: Tab = 'today'
 
@@ -155,6 +156,7 @@ export function Main({
             </div>
           ))}
         {tab === 'history' && dog && <History dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} />}
+        {tab === 'weight' && dog && <Weight dog={dog} nameOf={nameOf} />}
         {tab === 'pack' && (
           <Pack
             household={household}
@@ -174,6 +176,7 @@ export function Main({
           [
             ['today', '💩', 'Heute'],
             ['history', '📅', 'Verlauf'],
+            ['weight', '⚖️', 'Gewicht'],
             ['pack', '🐾', 'Rudel'],
           ] as const
         ).map(([t, icon, label]) => (
