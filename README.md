@@ -80,6 +80,11 @@ Installierte Web-Apps auf dem iPhone öffnen den Mail-Link oft im Safari statt i
 auch den Code aus der Mail eingeben. Dafür in Supabase unter **Authentication → Emails → Magic Link** im
 Text der Mail zusätzlich `{{ .Token }}` einfügen, z. B. `Oder gib diesen Code in der App ein: {{ .Token }}`.
 
+## Login mit Benutzername + Passwort
+
+Standard-Login ohne Mail. Dafür in Supabase **Authentication → Sign In / Providers → Email → Confirm email** ausschalten.
+Details und wie man Leute manuell anlegt: [docs/LOGIN.md](docs/LOGIN.md).
+
 ## Optional
 
 - **Google-Login:** Schritt für Schritt in [docs/LOGIN.md](docs/LOGIN.md). Danach in `src/api.ts`

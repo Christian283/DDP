@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type Dog, type Household, type Member } from './api'
+import { api, loginLabel, type Dog, type Household, type Member } from './api'
 import { DOG_EMOJIS, dbUpdateHint } from './lib'
 import { disablePush, enablePush, pushEnabled, pushSupport } from './push'
 import { HH_KEY, LOC_KEY, errMsg, getPosition, locationOn, store, toast } from './ui'
@@ -170,7 +170,7 @@ export function Pack({
             <button className="secondary" onClick={copy}>
               {copied ? 'Kopiert ✓' : 'Kopieren'}
             </button>
-            <p className="muted small">Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet, ist im Rudel.</p>
+            <p className="muted small">Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet (oder ein Konto mit Benutzername + Passwort anlegt), ist im Rudel.</p>
           </div>
         )}
       </section>
@@ -244,6 +244,7 @@ export function Pack({
             </small>
           </span>
         </label>
+        <Account />
         <div className="actions">
           <button
             className="link"
@@ -360,5 +361,55 @@ function DogRow({ dog, onSaved, canRemove }: { dog: Dog; onSaved: () => Promise<
           </button>
         ))}
     </li>
+  )
+}
+
+/** Anmeldename anzeigen und Passwort setzen (z. B. damit man sich am Desktop ohne Mail anmelden kann) */
+function Account() {
+  const [who, setWho] = useState('')
+  const [open, setOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api.getUser().then((u) => setWho(loginLabel(u?.email ?? null)))
+  }, [])
+  return (
+    <div className="account">
+      <p className="muted small">
+        Angemeldet als <b>{who || '…'}</b>
+      </p>
+      {open ? (
+        <form
+          className="inline"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (pw.length < 8) return toast('Mindestens 8 Zeichen', { kind: 'error' })
+            setBusy(true)
+            try {
+              await api.setPassword(pw)
+              toast('Passwort gespeichert 🔑 – du kannst dich jetzt überall mit „' + who + '“ und Passwort anmelden')
+              setPw('')
+              setOpen(false)
+            } catch (err) {
+              toast(errMsg(err), { kind: 'error' })
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <label className="grow">
+            Neues Passwort
+            <input type="password" autoComplete="new-password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} />
+          </label>
+          <button className="secondary" disabled={busy}>
+            Speichern
+          </button>
+        </form>
+      ) : (
+        <button className="link" onClick={() => setOpen(true)}>
+          🔑 Passwort festlegen / ändern
+        </button>
+      )}
+    </div>
   )
 }

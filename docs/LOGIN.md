@@ -1,6 +1,32 @@
 # Login einfacher machen – Anleitung
 
-Zwei einmalige Schritte. Teil A dauert 2 Minuten und hilft sofort, Teil B (Google) etwa 10 Minuten.
+Die App kann jetzt drei Arten von Login:
+
+1. **Benutzername + Passwort** (Standard, ganz ohne Mail) – braucht **Teil 0** (1 Minute).
+2. **Code per Mail** (für alle, die kein Passwort wollen) – braucht **Teil A** (2 Minuten).
+3. **Mit Google anmelden** – braucht **Teil B** (ca. 10 Minuten), optional.
+
+## Teil 0: Benutzername + Passwort freischalten (1 Minute, wichtig)
+
+1. [supabase.com/dashboard](https://supabase.com/dashboard) → Projekt öffnen.
+2. Links **Authentication** → **Sign In / Providers** → Abschnitt **Email**.
+3. **Confirm email** ausschalten → **Save**.
+   (Benutzernamen sind intern Schein-Adressen wie `anna@ddp-jade.vercel.app`. Damit Supabase dorthin
+   keine Bestätigungsmail schicken will, muss das aus sein. „Allow new users to sign up“ muss an bleiben.)
+
+### Leute hinzufügen
+
+- **Am einfachsten:** In der App **Rudel → Jemanden einladen**, Link schicken. Die Person öffnet ihn,
+  tippt **Konto anlegen**, wählt Benutzername + Passwort – fertig und gleich im Rudel.
+- **Komplett manuell (du legst Benutzername + Passwort fest):** Supabase → **Authentication → Users →
+  Add user → Create new user**. E-Mail: `benutzername@ddp-jade.vercel.app` (Benutzername klein, z. B.
+  `oma@ddp-jade.vercel.app`), Passwort eintragen, **Auto Confirm User** anhaken. Der Person dann
+  Benutzername (`oma`) + Passwort geben. Ins Rudel kommt sie danach über deinen Einladungslink.
+
+### Du selbst (bisher mit Mail angemeldet)
+
+Am Handy in der App: **Rudel → Einstellungen → 🔑 Passwort festlegen**. Danach meldest du dich am Desktop
+mit deiner **E-Mail-Adresse + diesem Passwort** an – keine Mail nötig.
 
 ## Teil A: Code in die Login-Mail (2 Minuten, wichtig)
 

@@ -59,6 +59,11 @@ export interface Api {
   deletePushSub(endpoint: string): Promise<void>
   notifyPoop(poopId: string): Promise<void>
   verifyCode(email: string, code: string): Promise<void>
+  /** Login mit Benutzername oder E-Mail + Passwort */
+  signInWithPassword(login: string, password: string): Promise<void>
+  /** Neues Konto mit Benutzername + Passwort (ohne Mail) */
+  signUpWithPassword(username: string, password: string): Promise<void>
+  setPassword(password: string): Promise<void>
   deletePoop(id: string): Promise<void>
   subscribe(householdId: string, onChange: () => void): () => void
   listWeights(householdId: string): Promise<Weight[]>
@@ -82,11 +87,36 @@ const GOOGLE_LOGIN_DEFAULT = false
 const envGoogle = import.meta.env.VITE_ENABLE_GOOGLE as string | undefined
 const googleEnabled = envGoogle ? envGoogle === 'true' : GOOGLE_LOGIN_DEFAULT
 
+// Benutzernamen werden intern zu einer Schein-Adresse, weil Supabase-Konten eine E-Mail brauchen.
+// Dorthin wird nie eine Mail geschickt (in Supabase ist „Confirm email“ aus).
+export const USERNAME_DOMAIN = 'ddp-jade.vercel.app'
+export const usernameError = (u: string) =>
+  /^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)
+    ? ''
+    : 'Benutzername: 3–30 Zeichen, nur Kleinbuchstaben, Ziffern, Punkt, Minus oder Unterstrich.'
+export const normUser = (u: string) => u.trim().toLowerCase()
+export const loginToEmail = (login: string) => {
+  const l = normUser(login)
+  return l.includes('@') ? l : `${l}@${USERNAME_DOMAIN}`
+}
+/** Anzeige: Benutzername statt Schein-Adresse */
+export const loginLabel = (email: string | null) =>
+  email?.endsWith('@' + USERNAME_DOMAIN) ? email.slice(0, -USERNAME_DOMAIN.length - 1) : (email ?? '')
+
 /** Supabase-Login-Fehler auf Deutsch */
 export function authMsg(m: string): string {
   const l = m.toLowerCase()
   if (l.includes('rate limit') || l.includes('only request this after') || l.includes('security purposes'))
     return 'Gerade wurden zu viele Login-Mails verschickt. Bitte in ein paar Minuten nochmal versuchen – oder den Code aus der letzten Mail nehmen.'
+  if (l.includes('invalid login credentials')) return 'Benutzername/E-Mail oder Passwort stimmt nicht.'
+  if (l.includes('already registered') || l.includes('already been registered') || l.includes('already exists'))
+    return 'Diesen Benutzernamen gibt es schon. Such dir einen anderen aus – oder melde dich an.'
+  if (l.includes('password') && (l.includes('at least') || l.includes('weak') || l.includes('short')))
+    return 'Das Passwort ist zu kurz oder zu einfach (mindestens 8 Zeichen).'
+  if (l.includes('signups not allowed') || l.includes('signup is disabled'))
+    return 'Neue Konten sind in Supabase gerade abgeschaltet.'
+  if (l.includes('email not confirmed'))
+    return 'Konto noch nicht bestätigt. In Supabase muss „Confirm email“ ausgeschaltet sein (siehe Anleitung).'
   if (l.includes('expired') || l.includes('invalid') || l.includes('not found'))
     return 'Der Code passt nicht oder ist abgelaufen. Nimm den Code aus der neuesten Mail.'
   if (l.includes('provider is not enabled') || l.includes('unsupported provider'))
@@ -227,6 +257,21 @@ function supabaseApi(sb: SupabaseClient): Api {
     async verifyCode(email, code) {
       authMust(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
     },
+    async signInWithPassword(login, password) {
+      authMust(await sb.auth.signInWithPassword({ email: loginToEmail(login), password }))
+    },
+    async signUpWithPassword(username, password) {
+      const u = normUser(username)
+      const res = await sb.auth.signUp({ email: loginToEmail(u), password, options: { data: { full_name: u } } })
+      authMust(res)
+      if (!res.data.session)
+        throw new Error(
+          'Konto angelegt, aber Supabase verlangt noch eine Mail-Bestätigung. Bitte in Supabase „Confirm email“ ausschalten (siehe Anleitung), dann anmelden.',
+        )
+    },
+    async setPassword(password) {
+      authMust(await sb.auth.updateUser({ password }))
+    },
     async deletePoop(id) {
       must(await sb.from('poops').delete().eq('id', id))
     },
@@ -322,6 +367,15 @@ function demoApi(): Api {
       listeners.forEach((f) => f(db.user))
     },
     async signInWithGoogle() {},
+    async signInWithPassword(login) {
+      await this.signInWithEmail(loginToEmail(login))
+    },
+    async signUpWithPassword(username) {
+      await this.signInWithEmail(loginToEmail(username))
+    },
+    async setPassword() {
+      await tick()
+    },
     async signOut() {
       db.user = null
       save()

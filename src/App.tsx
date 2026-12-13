@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, authMsg, type Household, type User } from './api'
+import { api, authMsg, normUser, usernameError, type Household, type User } from './api'
 import { Main } from './Home'
 import { Poop } from './Poop'
 import { Snow } from './Season'
@@ -146,10 +146,16 @@ const urlAuthError = (() => {
 })()
 
 const EMAIL_KEY = 'ddp-login-email'
+const LOGIN_KEY = 'ddp-login-name'
+
+type LoginMode = 'password' | 'signup' | 'mail' | 'sent'
 
 function Login({ invite }: { invite: string | null }) {
+  const [mode, setMode] = useState<LoginMode>(invite ? 'signup' : 'password')
   const [email, setEmail] = useState(store(EMAIL_KEY) ?? '')
-  const [sent, setSent] = useState(false)
+  const [login, setLogin] = useState(store(LOGIN_KEY) ?? '')
+  const [pw, setPw] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(urlAuthError)
   const [inviteName, setInviteName] = useState<string | null>(null)
@@ -159,15 +165,16 @@ function Login({ invite }: { invite: string | null }) {
     if (invite) api.inviteInfo(invite).then(setInviteName)
   }, [invite])
 
-  const sendCode = async (e?: React.FormEvent) => {
-    e?.preventDefault()
+  const go = (m: LoginMode) => {
+    setMode(m)
+    setErr('')
+  }
+
+  const run = async (f: () => Promise<void>) => {
     setBusy(true)
     setErr('')
     try {
-      store(EMAIL_KEY, email.trim())
-      await api.signInWithEmail(email.trim())
-      setCode('')
-      setSent(true)
+      await f()
     } catch (e) {
       setErr(errMsg(e))
     } finally {
@@ -175,16 +182,14 @@ function Login({ invite }: { invite: string | null }) {
     }
   }
 
-  const checkCode = async (c: string) => {
-    setBusy(true)
-    setErr('')
-    try {
-      await api.verifyCode(email.trim(), c)
-    } catch (e) {
-      setErr(errMsg(e))
-    } finally {
-      setBusy(false)
-    }
+  const sendCode = (e?: React.FormEvent) => {
+    e?.preventDefault()
+    return run(async () => {
+      store(EMAIL_KEY, email.trim())
+      await api.signInWithEmail(email.trim())
+      setCode('')
+      setMode('sent')
+    })
   }
 
   const google = async () => {
@@ -199,6 +204,27 @@ function Login({ invite }: { invite: string | null }) {
   }
 
   const digits = code.replace(/\D/g, '')
+  const showGoogle = api.googleEnabled && !api.demo
+  const userErr = mode === 'signup' && login.trim() ? usernameError(normUser(login)) : ''
+
+  const pwField = (autoComplete: string) => (
+    <label>
+      Passwort
+      <div className="pw">
+        <input
+          type={showPw ? 'text' : 'password'}
+          required
+          minLength={8}
+          autoComplete={autoComplete}
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+        />
+        <button type="button" className="eye" aria-label="Passwort zeigen" onClick={() => setShowPw((v) => !v)}>
+          {showPw ? '🙈' : '👁️'}
+        </button>
+      </div>
+    </label>
+  )
 
   return (
     <div className="page narrow">
@@ -211,15 +237,141 @@ function Login({ invite }: { invite: string | null }) {
       </div>
       {invite && (
         <div className="card note">
-          Du wurdest {inviteName ? <b>zu „{inviteName}“</b> : 'zu einem Rudel'} eingeladen. Melde dich an, um beizutreten.
+          Du wurdest {inviteName ? <b>zu „{inviteName}“</b> : 'zu einem Rudel'} eingeladen. Leg dir ein Konto an oder melde
+          dich an, um beizutreten.
         </div>
       )}
-      {sent && !api.demo ? (
+
+      {mode === 'password' && (
         <form
           className="card"
           onSubmit={(e) => {
             e.preventDefault()
-            if (digits.length >= 6) checkCode(digits)
+            run(async () => {
+              store(LOGIN_KEY, login.trim())
+              await api.signInWithPassword(login, pw)
+            })
+          }}
+        >
+          {showGoogle && (
+            <>
+              <button type="button" className="google" disabled={busy} onClick={google}>
+                <GoogleG /> Mit Google anmelden
+              </button>
+              <p className="or muted small">oder</p>
+            </>
+          )}
+          <label>
+            Benutzername oder E-Mail
+            <input
+              required
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="username"
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+            />
+          </label>
+          {pwField('current-password')}
+          <button className="primary" disabled={busy}>
+            Anmelden
+          </button>
+          {err && <p className="error">{err}</p>}
+          <div className="links">
+            <button type="button" className="link" onClick={() => go('signup')}>
+              Neu hier? Konto anlegen
+            </button>
+            <button type="button" className="link" onClick={() => go('mail')}>
+              Ohne Passwort (Code per Mail)
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === 'signup' && (
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const u = normUser(login)
+            const ue = usernameError(u)
+            if (ue) return setErr(ue)
+            if (pw.length < 8) return setErr('Das Passwort braucht mindestens 8 Zeichen.')
+            run(async () => {
+              store(LOGIN_KEY, u)
+              await api.signUpWithPassword(u, pw)
+            })
+          }}
+        >
+          <h2>Konto anlegen</h2>
+          {showGoogle && (
+            <>
+              <button type="button" className="google" disabled={busy} onClick={google}>
+                <GoogleG /> Mit Google weiter
+              </button>
+              <p className="or muted small">oder mit Benutzername</p>
+            </>
+          )}
+          <label>
+            Benutzername
+            <input
+              required
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="username"
+              placeholder="z. B. anna"
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+            />
+          </label>
+          {userErr && <p className="error small">{userErr}</p>}
+          {pwField('new-password')}
+          <p className="muted small">Mindestens 8 Zeichen. Keine Mail nötig – merk dir Benutzername und Passwort.</p>
+          <button className="primary" disabled={busy}>
+            Konto anlegen
+          </button>
+          {err && <p className="error">{err}</p>}
+          <div className="links">
+            <button type="button" className="link" onClick={() => go('password')}>
+              Ich hab schon ein Konto
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === 'mail' && (
+        <form className="card" onSubmit={sendCode}>
+          <h2>Code per Mail</h2>
+          <label>
+            E-Mail
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="du@beispiel.de"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <button className="primary" disabled={busy}>
+            {api.demo ? 'Demo starten' : 'Code schicken'}
+          </button>
+          {err && <p className="error">{err}</p>}
+          <p className="muted small">Supabase schickt nur wenige Mails pro Stunde. Mit Passwort geht's schneller.</p>
+          <div className="links">
+            <button type="button" className="link" onClick={() => go('password')}>
+              Zurück
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === 'sent' && (
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (digits.length >= 6) run(() => api.verifyCode(email.trim(), digits))
           }}
         >
           <h2>📬 Check deine Mails</h2>
@@ -251,37 +403,10 @@ function Login({ invite }: { invite: string | null }) {
             <button type="button" className="link" disabled={busy} onClick={() => sendCode()}>
               Neue Mail schicken
             </button>
-            <button type="button" className="link" onClick={() => (setSent(false), setErr(''))}>
+            <button type="button" className="link" onClick={() => go('mail')}>
               Andere Adresse
             </button>
           </div>
-        </form>
-      ) : (
-        <form className="card" onSubmit={sendCode}>
-          {api.googleEnabled && !api.demo && (
-            <>
-              <button type="button" className="google" disabled={busy} onClick={google}>
-                <GoogleG /> Mit Google anmelden
-              </button>
-              <p className="or muted small">oder mit E-Mail</p>
-            </>
-          )}
-          <label>
-            E-Mail
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="du@beispiel.de"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <button className={api.googleEnabled && !api.demo ? 'secondary' : 'primary'} disabled={busy}>
-            {api.demo ? 'Demo starten' : 'Code per Mail schicken'}
-          </button>
-          {err && <p className="error">{err}</p>}
-          <p className="muted small">Kein Passwort nötig. Du bleibst danach auf diesem Gerät angemeldet.</p>
         </form>
       )}
     </div>
