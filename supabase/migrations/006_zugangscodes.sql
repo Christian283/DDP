@@ -13,12 +13,31 @@ create table if not exists public.access_codes (
 
 alter table public.access_codes enable row level security;
 
+-- Wer Codes erzeugen darf. Am Anfang: wer das allererste Rudel angelegt hat (also du).
+create table if not exists public.code_makers (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table public.code_makers enable row level security;
+drop policy if exists "code_makers: selbst lesen" on public.code_makers;
+create policy "code_makers: selbst lesen" on public.code_makers for select using (user_id = auth.uid());
+grant select on public.code_makers to authenticated;
+
+insert into public.code_makers (user_id)
+select created_by from public.households where created_by is not null order by created_at limit 1
+on conflict do nothing;
+
+-- Weitere Person freischalten (E-Mail anpassen, Zeile ohne die zwei Minus ausführen):
+-- insert into public.code_makers (user_id) select id from auth.users where email = 'name@beispiel.de' on conflict do nothing;
+
 drop policy if exists "codes: eigene lesen" on public.access_codes;
 create policy "codes: eigene lesen" on public.access_codes
   for select using (created_by = auth.uid());
 drop policy if exists "codes: eigene anlegen" on public.access_codes;
 create policy "codes: eigene anlegen" on public.access_codes
-  for insert with check (created_by = auth.uid() and used_by is null);
+  for insert with check (
+    created_by = auth.uid() and used_by is null
+    and exists (select 1 from public.code_makers m where m.user_id = auth.uid())
+  );
 drop policy if exists "codes: eigene löschen" on public.access_codes;
 create policy "codes: eigene löschen" on public.access_codes
   for delete using (created_by = auth.uid() and used_by is null);

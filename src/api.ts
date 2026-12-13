@@ -63,6 +63,8 @@ export interface Api {
   /** Login mit E-Mail + Zugangscode (oder selbst festgelegtem Passwort). Legt beim ersten Mal das Konto an. */
   signInWithAccessCode(email: string, code: string): Promise<void>
   setPassword(password: string): Promise<void>
+  /** Darf diese Person Zugangscodes erzeugen? */
+  canMakeCodes(): Promise<boolean>
   createAccessCode(): Promise<string>
   listAccessCodes(): Promise<AccessCode[]>
   deleteAccessCode(code: string): Promise<void>
@@ -273,6 +275,10 @@ function supabaseApi(sb: SupabaseClient): Api {
     async setPassword(password) {
       authMust(await sb.auth.updateUser({ password }))
     },
+    async canMakeCodes() {
+      const { data, error } = await sb.from('code_makers').select('user_id').eq('user_id', await uid()).maybeSingle()
+      return !error && !!data
+    },
     async createAccessCode() {
       const code = newCode()
       must(await sb.from('access_codes').insert({ code }))
@@ -388,6 +394,9 @@ function demoApi(): Api {
     },
     async setPassword() {
       await tick()
+    },
+    async canMakeCodes() {
+      return true
     },
     async createAccessCode() {
       await tick()

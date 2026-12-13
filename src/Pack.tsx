@@ -418,6 +418,7 @@ function Account() {
 
 /** Zugangscodes für Leute mit eigenem Hund: E-Mail + Code eingeben, eigenes Rudel anlegen */
 function AccessCodes() {
+  const [allowed, setAllowed] = useState(false)
   const [codes, setCodes] = useState<AccessCode[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState('')
@@ -427,7 +428,10 @@ function AccessCodes() {
       .then(setCodes)
       .catch(() => setCodes([]))
   useEffect(() => {
-    load()
+    api.canMakeCodes().then((ok) => {
+      setAllowed(ok)
+      if (ok) load()
+    })
   }, [])
 
   const shareText = (c: string) =>
@@ -445,6 +449,8 @@ function AccessCodes() {
       /* abgebrochen */
     }
   }
+
+  if (!allowed) return null
 
   return (
     <section className="card">

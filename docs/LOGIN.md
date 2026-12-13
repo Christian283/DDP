@@ -16,6 +16,8 @@ Die App kann jetzt drei Arten von Login:
 
 ### So läuft es
 
+- Nur du siehst den Bereich (wer das erste Rudel angelegt hat). Jemand anderen freischalten: im SQL Editor
+  `insert into public.code_makers (user_id) select id from auth.users where email = 'name@beispiel.de';`
 - Du: **Rudel → Zugangscode für Freunde → Code erzeugen**. Der Code (z. B. `QDBC-6RCX`) wird gleich zum Teilen angeboten.
 - Freund/Freundin: App öffnen, **E-Mail + Code** eingeben → **Los geht's** → Hund eintragen → eigenes Rudel fertig.
 - Beim nächsten Mal oder auf einem anderen Gerät: wieder dieselbe E-Mail + derselbe Code. Der Code ist ab dann
