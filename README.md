@@ -80,10 +80,17 @@ Installierte Web-Apps auf dem iPhone öffnen den Mail-Link oft im Safari statt i
 auch den Code aus der Mail eingeben. Dafür in Supabase unter **Authentication → Emails → Magic Link** im
 Text der Mail zusätzlich `{{ .Token }}` einfügen, z. B. `Oder gib diesen Code in der App ein: {{ .Token }}`.
 
+## Login mit E-Mail + Zugangscode
+
+Standard-Login ohne Mail: Unter **Rudel → Zugangscode für Freunde** einen Code erzeugen und weitergeben. Wer ihn mit
+seiner E-Mail eingibt, bekommt ein Konto und legt sein eigenes Rudel an. Dafür einmalig
+[`supabase/migrations/006_zugangscodes.sql`](supabase/migrations/006_zugangscodes.sql) ausführen und in Supabase
+**Authentication → Sign In / Providers → Email → Confirm email** ausschalten. Details: [docs/LOGIN.md](docs/LOGIN.md).
+
 ## Optional
 
-- **Google-Login:** In Supabase unter Authentication → Providers → Google aktivieren (braucht eine Google-Cloud-OAuth-App),
-  dann in Vercel `VITE_ENABLE_GOOGLE=true` setzen und neu deployen.
+- **Google-Login:** Schritt für Schritt in [docs/LOGIN.md](docs/LOGIN.md). Danach in `src/api.ts`
+  `GOOGLE_LOGIN_DEFAULT = true` setzen (oder in Vercel `VITE_ENABLE_GOOGLE=true`) und neu deployen.
 - **Mehr Login-Mails:** Supabase verschickt mit dem eingebauten Mailer nur wenige Mails pro Stunde. Für Familie
   und Freunde reicht das; sonst unter Authentication → Emails → SMTP einen eigenen Mailversand eintragen.
 

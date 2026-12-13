@@ -29,6 +29,7 @@ export type Weight = {
 export type WeightPatch = Partial<Pick<Weight, 'weight_kg' | 'measured_at' | 'note'>>
 export type Member = { user_id: string; role: string; display_name: string }
 export type User = { id: string; email: string | null }
+export type AccessCode = { code: string; created_at: string; used_at: string | null }
 
 export interface Api {
   demo: boolean
@@ -59,6 +60,14 @@ export interface Api {
   deletePushSub(endpoint: string): Promise<void>
   notifyPoop(poopId: string): Promise<void>
   verifyCode(email: string, code: string): Promise<void>
+  /** Login mit E-Mail + Zugangscode (oder selbst festgelegtem Passwort). Legt beim ersten Mal das Konto an. */
+  signInWithAccessCode(email: string, code: string): Promise<void>
+  setPassword(password: string): Promise<void>
+  /** Darf diese Person Zugangscodes erzeugen? */
+  canMakeCodes(): Promise<boolean>
+  createAccessCode(): Promise<string>
+  listAccessCodes(): Promise<AccessCode[]>
+  deleteAccessCode(code: string): Promise<void>
   deletePoop(id: string): Promise<void>
   subscribe(householdId: string, onChange: () => void): () => void
   listWeights(householdId: string): Promise<Weight[]>
@@ -76,7 +85,47 @@ const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
 const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim()
 const url = (envUrl || DEFAULT_SUPABASE_URL).replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
 const key = envKey || DEFAULT_SUPABASE_KEY
-const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE === 'true'
+// „Mit Google anmelden“ erst zeigen, wenn Google in Supabase eingerichtet ist (siehe docs/LOGIN.md).
+// Hier auf true stellen oder in Vercel VITE_ENABLE_GOOGLE=true/false setzen.
+const GOOGLE_LOGIN_DEFAULT = false
+const envGoogle = import.meta.env.VITE_ENABLE_GOOGLE as string | undefined
+const googleEnabled = envGoogle ? envGoogle === 'true' : GOOGLE_LOGIN_DEFAULT
+
+// Zugangscodes: 8 Zeichen ohne leicht verwechselbare (0/O, 1/I/L), angezeigt als ABCD-EFGH
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+export const normCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const prettyCode = (c: string) => c.replace(/(.{4})(?=.)/g, '$1-')
+function newCode() {
+  const r = crypto.getRandomValues(new Uint32Array(8))
+  return Array.from(r, (n) => CODE_CHARS[n % CODE_CHARS.length]).join('')
+}
+
+/** Supabase-Login-Fehler auf Deutsch */
+export function authMsg(m: string): string {
+  const l = m.toLowerCase()
+  if (l.includes('rate limit') || l.includes('only request this after') || l.includes('security purposes'))
+    return 'Gerade wurden zu viele Login-Mails verschickt. Bitte in ein paar Minuten nochmal versuchen – oder den Code aus der letzten Mail nehmen.'
+  if (l.includes('invalid login credentials')) return 'E-Mail oder Code stimmt nicht.'
+  if (l.includes('already registered') || l.includes('already been registered') || l.includes('already exists'))
+    return 'Mit dieser E-Mail gibt es schon ein Konto. Melde dich dort mit „Code per Mail“ an.'
+  if (l.includes('password') && (l.includes('at least') || l.includes('weak') || l.includes('short')))
+    return 'Das Passwort ist zu kurz oder zu einfach (mindestens 8 Zeichen).'
+  if (l.includes('signups not allowed') || l.includes('signup is disabled'))
+    return 'Neue Konten sind in Supabase gerade abgeschaltet.'
+  if (l.includes('email not confirmed'))
+    return 'Konto noch nicht bestätigt. In Supabase muss „Confirm email“ ausgeschaltet sein (siehe Anleitung).'
+  if (l.includes('access_code') || l.includes('schema cache'))
+    return 'Datenbank-Update fehlt: bitte update-6-zugangscodes.sql in Supabase ausführen.'
+  if (l.includes('expired') || l.includes('invalid') || l.includes('not found'))
+    return 'Der Code passt nicht oder ist abgelaufen. Nimm den Code aus der neuesten Mail.'
+  if (l.includes('provider is not enabled') || l.includes('unsupported provider'))
+    return 'Google-Login ist noch nicht eingerichtet.'
+  if (l.includes('failed to fetch') || l.includes('network')) return 'Keine Verbindung. Bist du online?'
+  return m
+}
+const authMust = <R extends Res>(res: R) => {
+  if (res.error) throw new Error(authMsg(res.error.message))
+}
 
 type Res = { data: unknown; error: { message: string } | null }
 function must<R extends Res>(res: R): Extract<R, { error: null }>['data'] {
@@ -105,10 +154,16 @@ function supabaseApi(sb: SupabaseClient): Api {
       return () => data.subscription.unsubscribe()
     },
     async signInWithEmail(email) {
-      must(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.search } }))
+      authMust(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.search } }))
     },
     async signInWithGoogle() {
-      must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.search } }))
+      authMust(
+        await sb.auth.signInWithOAuth({
+          provider: 'google',
+          // select_account: bei mehreren Google-Konten fragen statt still das falsche zu nehmen
+          options: { redirectTo: location.origin, queryParams: { prompt: 'select_account' } },
+        }),
+      )
     },
     async signOut() {
       await sb.auth.signOut()
@@ -199,7 +254,45 @@ function supabaseApi(sb: SupabaseClient): Api {
       if (error) console.warn('Push-Versand:', error.message)
     },
     async verifyCode(email, code) {
-      must(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
+      authMust(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
+    },
+    async signInWithAccessCode(email, code) {
+      const mail = email.trim().toLowerCase()
+      const c = normCode(code)
+      // 1. Schon ein Konto mit diesem Code/Passwort? Dann einfach anmelden.
+      const first = await sb.auth.signInWithPassword({ email: mail, password: c })
+      if (!first.error) return
+      if (!first.error.message.toLowerCase().includes('invalid login credentials')) authMust(first)
+      // 2. Sonst: neuer Code? Dann Konto anlegen und Code verbrauchen.
+      const ok = must(await sb.rpc('access_code_valid', { c }))
+      if (!ok) throw new Error('E-Mail oder Code stimmt nicht (oder der Code wurde schon benutzt).')
+      const res = await sb.auth.signUp({ email: mail, password: c })
+      authMust(res)
+      if (!res.data.session)
+        throw new Error('Supabase verlangt noch eine Mail-Bestätigung. Bitte „Confirm email“ ausschalten (siehe Anleitung).')
+      must(await sb.rpc('redeem_access_code', { c }))
+    },
+    async setPassword(password) {
+      authMust(await sb.auth.updateUser({ password }))
+    },
+    async canMakeCodes() {
+      const { data, error } = await sb.from('code_makers').select('user_id').eq('user_id', await uid()).maybeSingle()
+      return !error && !!data
+    },
+    async createAccessCode() {
+      const code = newCode()
+      must(await sb.from('access_codes').insert({ code }))
+      return code
+    },
+    async listAccessCodes() {
+      return (
+        must(
+          await sb.from('access_codes').select('code, created_at, used_at').order('created_at', { ascending: false }).limit(10),
+        ) as AccessCode[]
+      )
+    },
+    async deleteAccessCode(code) {
+      must(await sb.from('access_codes').delete().eq('code', code))
     },
     async deletePoop(id) {
       must(await sb.from('poops').delete().eq('id', id))
@@ -296,6 +389,27 @@ function demoApi(): Api {
       listeners.forEach((f) => f(db.user))
     },
     async signInWithGoogle() {},
+    async signInWithAccessCode(email) {
+      await this.signInWithEmail(email)
+    },
+    async setPassword() {
+      await tick()
+    },
+    async canMakeCodes() {
+      return true
+    },
+    async createAccessCode() {
+      await tick()
+      const code = newCode()
+      demoCodes.unshift({ code, created_at: new Date().toISOString(), used_at: null })
+      return code
+    },
+    async listAccessCodes() {
+      return demoCodes
+    },
+    async deleteAccessCode(code) {
+      demoCodes = demoCodes.filter((c) => c.code !== code)
+    },
     async signOut() {
       db.user = null
       save()
@@ -432,6 +546,13 @@ function demoApi(): Api {
   }
 }
 
+let demoCodes: AccessCode[] = []
+
 // VITE_DEMO=true erzwingt den Demo-Modus (lokales Testen ohne Login)
 const forceDemo = import.meta.env.VITE_DEMO === 'true'
-export const api: Api = url && key && !forceDemo ? supabaseApi(createClient(url, key)) : demoApi()
+export const api: Api = url && key && !forceDemo ? supabaseApi(
+        createClient(url, key, {
+          // Login dauerhaft im Gerät merken und Token automatisch erneuern
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        }),
+      ) : demoApi()

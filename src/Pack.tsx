@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type Dog, type Household, type Member } from './api'
+import { api, prettyCode, type AccessCode, type Dog, type Household, type Member } from './api'
 import { DOG_EMOJIS, dbUpdateHint } from './lib'
 import { disablePush, enablePush, pushEnabled, pushSupport } from './push'
 import { HH_KEY, LOC_KEY, errMsg, getPosition, locationOn, store, toast } from './ui'
@@ -175,6 +175,8 @@ export function Pack({
         )}
       </section>
 
+      <AccessCodes />
+
       <section className="card">
         <h3>Einstellungen</h3>
         <form
@@ -244,6 +246,7 @@ export function Pack({
             </small>
           </span>
         </label>
+        <Account />
         <div className="actions">
           <button
             className="link"
@@ -360,5 +363,145 @@ function DogRow({ dog, onSaved, canRemove }: { dog: Dog; onSaved: () => Promise<
           </button>
         ))}
     </li>
+  )
+}
+
+/** Anmeldename anzeigen und Passwort setzen (z. B. damit man sich am Desktop ohne Mail anmelden kann) */
+function Account() {
+  const [who, setWho] = useState('')
+  const [open, setOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api.getUser().then((u) => setWho(u?.email ?? ''))
+  }, [])
+  return (
+    <div className="account">
+      <p className="muted small">
+        Angemeldet als <b>{who || '…'}</b>
+      </p>
+      {open ? (
+        <form
+          className="inline"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (pw.length < 8) return toast('Mindestens 8 Zeichen', { kind: 'error' })
+            setBusy(true)
+            try {
+              await api.setPassword(pw)
+              toast('Gespeichert 🔑 – du kannst dich jetzt überall mit deiner E-Mail und diesem Passwort anmelden')
+              setPw('')
+              setOpen(false)
+            } catch (err) {
+              toast(errMsg(err), { kind: 'error' })
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <label className="grow">
+            Neues Passwort
+            <input type="password" autoComplete="new-password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} />
+          </label>
+          <button className="secondary" disabled={busy}>
+            Speichern
+          </button>
+        </form>
+      ) : (
+        <button className="link" onClick={() => setOpen(true)}>
+          🔑 Eigenes Passwort / Code festlegen
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Zugangscodes für Leute mit eigenem Hund: E-Mail + Code eingeben, eigenes Rudel anlegen */
+function AccessCodes() {
+  const [allowed, setAllowed] = useState(false)
+  const [codes, setCodes] = useState<AccessCode[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState('')
+  const load = () =>
+    api
+      .listAccessCodes()
+      .then(setCodes)
+      .catch(() => setCodes([]))
+  useEffect(() => {
+    api.canMakeCodes().then((ok) => {
+      setAllowed(ok)
+      if (ok) load()
+    })
+  }, [])
+
+  const shareText = (c: string) =>
+    `Hier dein Zugang zu DDP 💩: ${location.origin} öffnen, deine E-Mail und diesen Code eingeben: ${prettyCode(c)}`
+
+  const share = async (c: string) => {
+    const text = shareText(c)
+    try {
+      if (navigator.share) await navigator.share({ text })
+      else {
+        await navigator.clipboard.writeText(text)
+        setCopied(c)
+      }
+    } catch {
+      /* abgebrochen */
+    }
+  }
+
+  if (!allowed) return null
+
+  return (
+    <section className="card">
+      <h3>Zugangscode für Freunde</h3>
+      <p className="muted small">
+        Für Leute mit eigenem Hund: Sie geben ihre E-Mail und den Code ein und legen ihr eigenes Rudel an – ganz ohne Mail.
+        Jeder Code geht einmal.
+      </p>
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            const c = await api.createAccessCode()
+            await load()
+            await share(c)
+          } catch (e) {
+            toast(dbUpdateHint(errMsg(e)), { kind: 'error' })
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        Code erzeugen
+      </button>
+      {!!codes?.length && (
+        <ul className="plain codes">
+          {codes.map((c) => (
+            <li key={c.code}>
+              <span className={'mono' + (c.used_at ? ' muted' : '')}>{prettyCode(c.code)}</span>
+              {c.used_at ? (
+                <span className="pill">benutzt</span>
+              ) : (
+                <>
+                  <button className="link" onClick={() => share(c.code)}>
+                    {copied === c.code ? 'Kopiert ✓' : 'Teilen'}
+                  </button>
+                  <button
+                    className="link"
+                    aria-label="Code löschen"
+                    onClick={() => api.deleteAccessCode(c.code).then(load).catch((e) => toast(errMsg(e), { kind: 'error' }))}
+                  >
+                    ✕
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
