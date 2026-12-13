@@ -464,3 +464,4 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .account { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
 .mono { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.15em; text-transform: uppercase; }
 .codes li { display: flex; align-items: center; gap: 10px; } .codes .mono { flex: 1; }
+.codefield { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.1em; }

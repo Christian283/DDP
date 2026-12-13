@@ -259,10 +259,14 @@ function supabaseApi(sb: SupabaseClient): Api {
     async signInWithAccessCode(email, code) {
       const mail = email.trim().toLowerCase()
       const c = normCode(code)
-      // 1. Schon ein Konto mit diesem Code/Passwort? Dann einfach anmelden.
-      const first = await sb.auth.signInWithPassword({ email: mail, password: c })
-      if (!first.error) return
-      if (!first.error.message.toLowerCase().includes('invalid login credentials')) authMust(first)
+      // 1. Schon ein Konto mit diesem Passwort (wie eingegeben) oder Code (normalisiert)? Dann einfach anmelden.
+      for (const password of new Set([code.trim(), c])) {
+        if (!password) continue
+        const r = await sb.auth.signInWithPassword({ email: mail, password })
+        if (!r.error) return
+        if (!r.error.message.toLowerCase().includes('invalid login credentials')) authMust(r)
+      }
+      if (c.length < 8) throw new Error('E-Mail oder Passwort stimmt nicht.')
       // 2. Sonst: neuer Code? Dann Konto anlegen und Code verbrauchen.
       const ok = must(await sb.rpc('access_code_valid', { c }))
       if (!ok) throw new Error('E-Mail oder Code stimmt nicht (oder der Code wurde schon benutzt).')
@@ -274,7 +278,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         const r = cl.data as string
         if (r === 'active')
           throw new Error(
-            'Mit dieser E-Mail wird DDP schon benutzt. Wenn das dein Konto ist: am Handy unter Rudel → Einstellungen ein Passwort festlegen und damit anmelden.',
+            'Zu dieser E-Mail gibt es schon ein Konto, und der Code passt nicht dazu. Gib dein Passwort statt des Codes ein – oder sag der Person, die dir den Code gegeben hat, Bescheid, damit sie dein Konto freischaltet.',
           )
         if (r !== 'ok') throw new Error('E-Mail oder Code stimmt nicht (oder der Code wurde schon benutzt).')
         authMust(await sb.auth.signInWithPassword({ email: mail, password: c }))
