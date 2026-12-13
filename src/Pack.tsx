@@ -170,7 +170,7 @@ export function Pack({
             <button className="secondary" onClick={copy}>
               {copied ? 'Kopiert ✓' : 'Kopieren'}
             </button>
-            <p className="muted small">Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet (oder ein Konto mit Benutzername + Passwort anlegt), ist im Rudel.</p>
+            <p className="muted small">Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet, ist im Rudel.</p>
           </div>
         )}
       </section>
