@@ -76,7 +76,27 @@ const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
 const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim()
 const url = (envUrl || DEFAULT_SUPABASE_URL).replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
 const key = envKey || DEFAULT_SUPABASE_KEY
-const googleEnabled = import.meta.env.VITE_ENABLE_GOOGLE === 'true'
+// „Mit Google anmelden“ erst zeigen, wenn Google in Supabase eingerichtet ist (siehe docs/LOGIN.md).
+// Hier auf true stellen oder in Vercel VITE_ENABLE_GOOGLE=true/false setzen.
+const GOOGLE_LOGIN_DEFAULT = false
+const envGoogle = import.meta.env.VITE_ENABLE_GOOGLE as string | undefined
+const googleEnabled = envGoogle ? envGoogle === 'true' : GOOGLE_LOGIN_DEFAULT
+
+/** Supabase-Login-Fehler auf Deutsch */
+export function authMsg(m: string): string {
+  const l = m.toLowerCase()
+  if (l.includes('rate limit') || l.includes('only request this after') || l.includes('security purposes'))
+    return 'Gerade wurden zu viele Login-Mails verschickt. Bitte in ein paar Minuten nochmal versuchen – oder den Code aus der letzten Mail nehmen.'
+  if (l.includes('expired') || l.includes('invalid') || l.includes('not found'))
+    return 'Der Code passt nicht oder ist abgelaufen. Nimm den Code aus der neuesten Mail.'
+  if (l.includes('provider is not enabled') || l.includes('unsupported provider'))
+    return 'Google-Login ist noch nicht eingerichtet.'
+  if (l.includes('failed to fetch') || l.includes('network')) return 'Keine Verbindung. Bist du online?'
+  return m
+}
+const authMust = <R extends Res>(res: R) => {
+  if (res.error) throw new Error(authMsg(res.error.message))
+}
 
 type Res = { data: unknown; error: { message: string } | null }
 function must<R extends Res>(res: R): Extract<R, { error: null }>['data'] {
@@ -105,10 +125,16 @@ function supabaseApi(sb: SupabaseClient): Api {
       return () => data.subscription.unsubscribe()
     },
     async signInWithEmail(email) {
-      must(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.search } }))
+      authMust(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.search } }))
     },
     async signInWithGoogle() {
-      must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.search } }))
+      authMust(
+        await sb.auth.signInWithOAuth({
+          provider: 'google',
+          // select_account: bei mehreren Google-Konten fragen statt still das falsche zu nehmen
+          options: { redirectTo: location.origin, queryParams: { prompt: 'select_account' } },
+        }),
+      )
     },
     async signOut() {
       await sb.auth.signOut()
@@ -199,7 +225,7 @@ function supabaseApi(sb: SupabaseClient): Api {
       if (error) console.warn('Push-Versand:', error.message)
     },
     async verifyCode(email, code) {
-      must(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
+      authMust(await sb.auth.verifyOtp({ email, token: code, type: 'email' }))
     },
     async deletePoop(id) {
       must(await sb.from('poops').delete().eq('id', id))
@@ -434,4 +460,9 @@ function demoApi(): Api {
 
 // VITE_DEMO=true erzwingt den Demo-Modus (lokales Testen ohne Login)
 const forceDemo = import.meta.env.VITE_DEMO === 'true'
-export const api: Api = url && key && !forceDemo ? supabaseApi(createClient(url, key)) : demoApi()
+export const api: Api = url && key && !forceDemo ? supabaseApi(
+        createClient(url, key, {
+          // Login dauerhaft im Gerät merken und Token automatisch erneuern
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        }),
+      ) : demoApi()

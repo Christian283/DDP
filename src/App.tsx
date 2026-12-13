@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Household, type User } from './api'
+import { api, authMsg, type Household, type User } from './api'
 import { Main } from './Home'
 import { Poop } from './Poop'
 import { Snow } from './Season'
@@ -32,8 +32,23 @@ function Screens() {
 
   useEffect(() => {
     api.getUser().then(setUser)
-    return api.onAuthChange(setUser)
+    // Wenn der Login in einem anderen Tab passiert ist (z. B. Mail-Link im Browser),
+    // beim Zurückkehren in die App nachschauen statt weiter den Login zu zeigen.
+    const recheck = () => {
+      if (document.visibilityState === 'visible') api.getUser().then((u) => u && setUser(u))
+    }
+    document.addEventListener('visibilitychange', recheck)
+    const off = api.onAuthChange(setUser)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', recheck)
+    }
   }, [])
+
+  useEffect(() => {
+    // Browser bitten, die Daten (inkl. Login) nicht beim Aufräumen zu löschen
+    if (user) navigator.storage?.persist?.().catch(() => {})
+  }, [user])
 
   const loadHouseholds = useCallback(async () => {
     let hs: Household[]
@@ -121,11 +136,22 @@ function DemoBanner() {
 
 // ---------------- Login ----------------
 
+// Fehler, die Supabase nach einem missglückten Google-Login an die URL hängt
+const urlAuthError = (() => {
+  const q = new URLSearchParams(location.search)
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''))
+  const d = q.get('error_description') || h.get('error_description')
+  if (d) history.replaceState(null, '', location.pathname)
+  return d ? authMsg(d.replace(/\+/g, ' ')) : ''
+})()
+
+const EMAIL_KEY = 'ddp-login-email'
+
 function Login({ invite }: { invite: string | null }) {
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(store(EMAIL_KEY) ?? '')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState(urlAuthError)
   const [inviteName, setInviteName] = useState<string | null>(null)
   const [code, setCode] = useState('')
 
@@ -133,12 +159,14 @@ function Login({ invite }: { invite: string | null }) {
     if (invite) api.inviteInfo(invite).then(setInviteName)
   }, [invite])
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const sendCode = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     setBusy(true)
     setErr('')
     try {
+      store(EMAIL_KEY, email.trim())
       await api.signInWithEmail(email.trim())
+      setCode('')
       setSent(true)
     } catch (e) {
       setErr(errMsg(e))
@@ -146,6 +174,31 @@ function Login({ invite }: { invite: string | null }) {
       setBusy(false)
     }
   }
+
+  const checkCode = async (c: string) => {
+    setBusy(true)
+    setErr('')
+    try {
+      await api.verifyCode(email.trim(), c)
+    } catch (e) {
+      setErr(errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const google = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      await api.signInWithGoogle()
+    } catch (e) {
+      setErr(errMsg(e))
+      setBusy(false)
+    }
+  }
+
+  const digits = code.replace(/\D/g, '')
 
   return (
     <div className="page narrow">
@@ -162,49 +215,57 @@ function Login({ invite }: { invite: string | null }) {
         </div>
       )}
       {sent && !api.demo ? (
-        <div className="card">
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (digits.length >= 6) checkCode(digits)
+          }}
+        >
           <h2>📬 Check deine Mails</h2>
           <p>
-            Wir haben dir einen Login-Link an <b>{email}</b> geschickt. Einfach antippen – fertig.
+            Wir haben dir eine Mail an <b>{email}</b> geschickt. Gib hier den <b>Code</b> aus der Mail ein – so bleibst du
+            genau in dieser App angemeldet.
           </p>
-          <form
-            className="code"
-            onSubmit={async (e) => {
-              e.preventDefault()
-              setBusy(true)
-              setErr('')
-              try {
-                await api.verifyCode(email.trim(), code.replace(/\s/g, ''))
-              } catch (e) {
-                setErr('Code passt nicht: ' + errMsg(e))
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            <label>
-              <span className="muted small">Steht ein Code in der Mail? (praktisch, wenn die App auf dem Homescreen installiert ist)</span>
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="123456"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            {code.replace(/\s/g, '').length >= 6 && (
-              <button className="primary" disabled={busy}>
-                Mit Code anmelden
-              </button>
-            )}
-          </form>
-          {err && <p className="error">{err}</p>}
-          <button className="link" onClick={() => setSent(false)}>
-            Andere Adresse
+          <label className="code">
+            Code aus der Mail
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="123456"
+              maxLength={12}
+              autoFocus
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </label>
+          <button className="primary" disabled={busy || digits.length < 6}>
+            Anmelden
           </button>
-        </div>
+          {err && <p className="error">{err}</p>}
+          <p className="muted small">
+            Kein Code in der Mail? Dann tipp auf den Link in der Mail – das klappt aber nur auf dem Gerät, auf dem du die Mail
+            öffnest.
+          </p>
+          <div className="links">
+            <button type="button" className="link" disabled={busy} onClick={() => sendCode()}>
+              Neue Mail schicken
+            </button>
+            <button type="button" className="link" onClick={() => (setSent(false), setErr(''))}>
+              Andere Adresse
+            </button>
+          </div>
+        </form>
       ) : (
-        <form className="card" onSubmit={submit}>
+        <form className="card" onSubmit={sendCode}>
+          {api.googleEnabled && !api.demo && (
+            <>
+              <button type="button" className="google" disabled={busy} onClick={google}>
+                <GoogleG /> Mit Google anmelden
+              </button>
+              <p className="or muted small">oder mit E-Mail</p>
+            </>
+          )}
           <label>
             E-Mail
             <input
@@ -216,19 +277,25 @@ function Login({ invite }: { invite: string | null }) {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <button className="primary" disabled={busy}>
-            {api.demo ? 'Demo starten' : 'Login-Link schicken'}
+          <button className={api.googleEnabled && !api.demo ? 'secondary' : 'primary'} disabled={busy}>
+            {api.demo ? 'Demo starten' : 'Code per Mail schicken'}
           </button>
-          {api.googleEnabled && (
-            <button type="button" className="secondary" onClick={() => api.signInWithGoogle()}>
-              Mit Google anmelden
-            </button>
-          )}
           {err && <p className="error">{err}</p>}
-          <p className="muted small">Kein Passwort nötig.</p>
+          <p className="muted small">Kein Passwort nötig. Du bleibst danach auf diesem Gerät angemeldet.</p>
         </form>
       )}
     </div>
+  )
+}
+
+function GoogleG() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
+      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z" />
+    </svg>
   )
 }
 

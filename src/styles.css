@@ -447,3 +447,14 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .wt-input label span { position: absolute; right: 12px; bottom: 16px; color: var(--muted); font-weight: 700; }
 @media (prefers-color-scheme: dark) { .wt-input input, .wt-input > button { color: var(--accent); } }
 @media (prefers-reduced-motion: reduce) { .wt-line, .wt-dot, .wt-last, .wt-area, .wt-scale { animation: none !important; } .wt-ping { display: none; } }
+
+/* Login */
+.google {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #fff; color: #1f1f1f; border: 1px solid #dadce0; border-radius: 14px;
+  padding: 14px; font-weight: 600; font-size: 1rem;
+}
+.google:disabled { opacity: 0.6; }
+.or { text-align: center; margin: 12px 0 4px; }
+.code input { font-size: 1.5rem; letter-spacing: 0.3em; text-align: center; }
+.links { display: flex; justify-content: space-between; gap: 12px; }

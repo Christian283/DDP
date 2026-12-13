@@ -82,8 +82,8 @@ Text der Mail zusätzlich `{{ .Token }}` einfügen, z. B. `Oder gib diesen Code 
 
 ## Optional
 
-- **Google-Login:** In Supabase unter Authentication → Providers → Google aktivieren (braucht eine Google-Cloud-OAuth-App),
-  dann in Vercel `VITE_ENABLE_GOOGLE=true` setzen und neu deployen.
+- **Google-Login:** Schritt für Schritt in [docs/LOGIN.md](docs/LOGIN.md). Danach in `src/api.ts`
+  `GOOGLE_LOGIN_DEFAULT = true` setzen (oder in Vercel `VITE_ENABLE_GOOGLE=true`) und neu deployen.
 - **Mehr Login-Mails:** Supabase verschickt mit dem eingebauten Mailer nur wenige Mails pro Stunde. Für Familie
   und Freunde reicht das; sonst unter Authentication → Emails → SMTP einen eigenen Mailversand eintragen.
 
