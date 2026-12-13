@@ -114,8 +114,8 @@ export function authMsg(m: string): string {
     return 'Neue Konten sind in Supabase gerade abgeschaltet.'
   if (l.includes('email not confirmed'))
     return 'Konto noch nicht bestätigt. In Supabase muss „Confirm email“ ausgeschaltet sein (siehe Anleitung).'
-  if (l.includes('access_code') || l.includes('schema cache'))
-    return 'Datenbank-Update fehlt: bitte update-6-zugangscodes.sql in Supabase ausführen.'
+  if (l.includes('access_code') || l.includes('claim_account') || l.includes('schema cache'))
+    return 'Datenbank-Update fehlt: bitte update-6-zugangscodes.sql und update-7-code-bestehende-konten.sql in Supabase ausführen.'
   if (l.includes('expired') || l.includes('invalid') || l.includes('not found'))
     return 'Der Code passt nicht oder ist abgelaufen. Nimm den Code aus der neuesten Mail.'
   if (l.includes('provider is not enabled') || l.includes('unsupported provider'))
@@ -267,6 +267,19 @@ function supabaseApi(sb: SupabaseClient): Api {
       const ok = must(await sb.rpc('access_code_valid', { c }))
       if (!ok) throw new Error('E-Mail oder Code stimmt nicht (oder der Code wurde schon benutzt).')
       const res = await sb.auth.signUp({ email: mail, password: c })
+      if (res.error && /already (been )?registered|already exists/i.test(res.error.message)) {
+        // E-Mail hat schon ein Konto (z. B. früher per Mail-Link): Code als Passwort übernehmen, falls erlaubt
+        const cl = await sb.rpc('claim_account_with_code', { p_email: mail, c })
+        if (cl.error) throw new Error(authMsg(cl.error.message))
+        const r = cl.data as string
+        if (r === 'active')
+          throw new Error(
+            'Mit dieser E-Mail wird DDP schon benutzt. Wenn das dein Konto ist: am Handy unter Rudel → Einstellungen ein Passwort festlegen und damit anmelden.',
+          )
+        if (r !== 'ok') throw new Error('E-Mail oder Code stimmt nicht (oder der Code wurde schon benutzt).')
+        authMust(await sb.auth.signInWithPassword({ email: mail, password: c }))
+        return
+      }
       authMust(res)
       if (!res.data.session)
         throw new Error('Supabase verlangt noch eine Mail-Bestätigung. Bitte „Confirm email“ ausschalten (siehe Anleitung).')

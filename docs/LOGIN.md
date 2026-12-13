@@ -25,6 +25,10 @@ Die App kann jetzt drei Arten von Login:
 - Ins **eigene** Rudel holst du Leute weiterhin per Einladungslink (Rudel → Jemanden einladen). Gib ihnen dazu
   am besten auch einen Zugangscode, dann brauchen sie keine Mail.
 
+- Hat jemand mit dieser E-Mail schon mal ein Konto angelegt (z. B. früher per Mail-Link), aber noch kein Rudel,
+  dann klappt der Code trotzdem (braucht `update-7-code-bestehende-konten.sql`). Konten, die schon in einem Rudel
+  sind, kann man mit einem Code nicht übernehmen – die legen sich in den Einstellungen ein Passwort fest.
+
 ### Du selbst am Desktop (bisher mit Mail angemeldet)
 
 Am Handy in der App: **Rudel → Einstellungen → 🔑 Eigenes Passwort / Code festlegen**, z. B. ein Passwort
