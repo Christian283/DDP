@@ -15,6 +15,8 @@ export type Poop = {
   /** optionaler GPS-Standort (Spalten kommen per SQL-Migration 002) */
   lat?: number | null
   lng?: number | null
+  /** wann der Eintrag angelegt wurde (Spalte kommt per SQL-Migration 008) – für „nachgetragen“ */
+  created_at?: string | null
 }
 export type PoopPatch = Partial<Pick<Poop, 'consistency' | 'note' | 'logged_at' | 'lat' | 'lng'>>
 export type Weight = {
@@ -220,16 +222,23 @@ function supabaseApi(sb: SupabaseClient): Api {
       must(await sb.from('dogs').update({ name, emoji }).eq('id', id))
     },
     async listPoops(householdId, since) {
-      return (
-        must(
-          await sb
-            .from('poops')
-            .select('*')
-            .eq('household_id', householdId)
-            .gte('logged_at', since.toISOString())
-            .order('logged_at', { ascending: false }),
-        ) ?? []
-      )
+      // Supabase liefert höchstens 1000 Zeilen pro Abfrage, daher seitenweise holen
+      const out: Poop[] = []
+      for (let from = 0; ; from += 1000) {
+        const page =
+          must(
+            await sb
+              .from('poops')
+              .select('*')
+              .eq('household_id', householdId)
+              .gte('logged_at', since.toISOString())
+              .order('logged_at', { ascending: false })
+              .order('id')
+              .range(from, from + 999),
+          ) ?? []
+        out.push(...page)
+        if (page.length < 1000) return out
+      }
     },
     async addPoop(dog, consistency, note, at) {
       const row: Record<string, unknown> = { dog_id: dog.id, household_id: dog.household_id, consistency, note: note || null }
@@ -502,6 +511,7 @@ function demoApi(): Api {
         household_id: dog.household_id,
         logged_by: db.user!.id,
         logged_at: at ?? new Date().toISOString(),
+        created_at: new Date().toISOString(),
         consistency,
         note: note || null,
       }

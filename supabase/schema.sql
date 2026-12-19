@@ -226,3 +226,9 @@ create policy "weights: Mitglieder löschen" on public.dog_weights
 grant select, insert, update, delete on public.dog_weights to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Update 8: Erfolge (siehe migrations/008_erfolge.sql)
+alter table public.poops add column if not exists created_at timestamptz;
+alter table public.poops alter column created_at set default now();
+
+notify pgrst, 'reload schema';
