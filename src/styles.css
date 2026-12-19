@@ -465,3 +465,51 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
 .mono { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.15em; text-transform: uppercase; }
 .codes li { display: flex; align-items: center; gap: 10px; } .codes .mono { flex: 1; }
 .codefield { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.1em; }
+
+/* ---------- Erfolge / Trophäen ---------- */
+.badge-svg { display: block; overflow: visible; }
+.badge-svg.locked { filter: grayscale(1); opacity: 0.4; }
+.trophy-head { text-align: center; }
+.trophy-count b { font-size: 2.6rem; font-weight: 900; display: block; line-height: 1; }
+.trophy-count span { color: var(--muted); font-weight: 700; }
+.pbar { display: block; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; width: 100%; }
+.pbar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: barfill 0.7s cubic-bezier(.2,.9,.3,1); }
+.pbar.lg { height: 10px; margin: 12px 0; }
+@keyframes barfill { from { transform: scaleX(0); } }
+.tier-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.tier-pill {
+  display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; font-weight: 800; margin: 4px 0;
+}
+.tier-pill.bronze { background: #f6dcc4; color: #7a4520; }
+.tier-pill.silver { background: #e6e9ee; color: #4f5760; }
+.tier-pill.gold { background: #ffefb0; color: #7d5a06; }
+.trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.trophy {
+  background: var(--bg); border: 2px solid transparent; border-radius: 16px; padding: 10px 6px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--ink);
+  animation: rise 0.35s ease-out backwards;
+}
+.trophy b { font-size: 0.76rem; line-height: 1.15; hyphens: manual; overflow-wrap: anywhere; max-width: 100%; min-height: 2.3em; display: flex; align-items: center; text-align: center; }
+.trophy small { font-size: 0.7rem; color: var(--muted); font-weight: 700; }
+.trophy.done { border-color: var(--line); }
+.trophy.done small { color: var(--ok); }
+.trophy:not(.done) b { color: var(--muted); }
+.trophy:active { transform: scale(0.96); }
+.sheet .badge-svg { margin: 4px auto 0; }
+.sheet .pbar.lg { max-width: 280px; margin: 12px auto; }
+
+.unlock-bg {
+  position: fixed; inset: 0; z-index: 25; background: rgba(40, 20, 5, 0.55); display: flex; align-items: center;
+  justify-content: center; padding: 20px; animation: fade 0.25s;
+}
+.unlock { max-width: 360px; width: 100%; text-align: center; animation: pop 0.45s cubic-bezier(.2,1.5,.4,1); padding: 20px 18px; }
+.unlock h2 { margin: 6px 0 2px; }
+.unlock-kicker { margin: 0; font-weight: 900; color: var(--accent); letter-spacing: 0.03em; text-transform: uppercase; font-size: 0.85rem; }
+.unlock-badge { position: relative; display: flex; justify-content: center; margin: 4px 0; }
+.unlock-badge .burst span { font-size: 26px; }
+.unlock .primary { margin-top: 6px; }
+@media (prefers-color-scheme: dark) {
+  .tier-pill.bronze { background: #4a2f1b; color: #f3c69c; }
+  .tier-pill.silver { background: #3a3f46; color: #dfe4ea; }
+  .tier-pill.gold { background: #4d3d0c; color: #ffe08a; }
+}

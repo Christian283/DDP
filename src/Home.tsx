@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, type Dog, type Household, type Member, type Poop as PoopT } from './api'
+import { ACHIEVEMENTS, evaluate, type Progress } from './achievements'
+import { api, type Dog, type Household, type Member, type Poop as PoopT, type Weight as WeightT } from './api'
 import { ConsistencyIcon } from './ConsistencyIcon'
 import { EntrySheet, type SheetState } from './EntrySheet'
 import {
@@ -18,11 +19,12 @@ import {
 } from './lib'
 import { Pack } from './Pack'
 import { Poop } from './Poop'
+import { Trophies, UnlockPopup, type Unlock } from './Trophies'
 import { Weight } from './Weight'
 import { Burst, DOG_KEY, errMsg, getPosition, locationOn, store, toast, useLongPress } from './ui'
 
 let locSchemaMissing = false // nur einmal pro Sitzung meckern, falls die Spalten noch fehlen
-type Tab = 'today' | 'history' | 'weight' | 'pack'
+type Tab = 'today' | 'history' | 'weight' | 'trophies' | 'pack'
 // Tab merken, wenn Main beim Rudelwechsel neu aufgebaut wird
 let lastTab: Tab = 'today'
 
@@ -47,17 +49,25 @@ export function Main({
   const [members, setMembers] = useState<Member[]>([])
   const [poops, setPoops] = useState<PoopT[]>([])
   const [me, setMe] = useState<string>('')
+  const [weights, setWeights] = useState<WeightT[]>([])
   const [loaded, setLoaded] = useState(false)
   const known = useRef<Set<string> | null>(null)
+  // Ältere Einträge (für die Erfolge) nur einmal laden, danach nur die letzten 60 Tage neu holen
+  const older = useRef<PoopT[] | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [ds, ms, ps, u] = await Promise.all([
+      const cutoff = addDays(startOfDay(new Date()), -60)
+      const first = older.current === null
+      const [ds, ms, recent, u, ws] = await Promise.all([
         api.listDogs(household.id),
         api.listMembers(household.id),
-        api.listPoops(household.id, addDays(startOfDay(new Date()), -60)),
+        api.listPoops(household.id, first ? new Date(0) : cutoff),
         api.getUser(),
+        api.listWeights(household.id).catch(() => [] as WeightT[]), // Tabelle fehlt evtl. noch
       ])
+      if (first) older.current = recent.filter((p) => new Date(p.logged_at) < cutoff)
+      const ps = first ? recent : [...recent.filter((p) => new Date(p.logged_at) >= cutoff), ...older.current!]
       // Live-Hinweis, wenn jemand anderes gerade etwas eingetragen hat
       if (known.current && u) {
         const fresh = ps.filter(
@@ -73,6 +83,7 @@ export function Main({
       setDogs(ds)
       setMembers(ms)
       setPoops(ps)
+      setWeights(ws)
       setMe(u?.id ?? '')
       setLoaded(true)
     } catch (e) {
@@ -103,6 +114,62 @@ export function Main({
   useEffect(() => {
     if (dog) store(DOG_KEY, dog.id)
   }, [dog])
+
+  // ---- Erfolge: für jeden Hund berechnen, neu freigeschaltete als Popup zeigen ----
+  const progress = useMemo<Record<string, Record<string, Progress>> | null>(
+    () =>
+      loaded
+        ? Object.fromEntries(
+            dogs.map((d) => [
+              d.id,
+              evaluate({
+                poops: poops.filter((p) => p.dog_id === d.id),
+                weights: weights.filter((w) => w.dog_id === d.id),
+                members,
+              }),
+            ]),
+          )
+        : null,
+    [loaded, dogs, poops, weights, members],
+  )
+  // Gewicht wird im Gewicht-Tab selbst gepflegt: beim Tab-Wechsel für die Erfolge neu holen
+  useEffect(() => {
+    if (loaded) api.listWeights(household.id).then(setWeights, () => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
+  const [unlocks, setUnlocks] = useState<Unlock[]>([])
+  useEffect(() => {
+    if (!progress) return
+    const fresh: Unlock[] = []
+    let seeded = 0
+    for (const d of dogs) {
+      const key = 'ddp-erfolge-' + d.id
+      const done = ACHIEVEMENTS.filter((a) => progress[d.id]?.[a.id]?.done)
+      const raw = store(key)
+      if (raw == null) {
+        // erstes Mal auf diesem Gerät: schon Erreichtes still merken statt alles auf einmal zu feiern
+        store(key, JSON.stringify(done.map((a) => a.id)))
+        seeded += done.length
+        continue
+      }
+      let seen: string[] = []
+      try {
+        seen = JSON.parse(raw)
+      } catch {
+        /* kaputt – neu anfangen */
+      }
+      const neu = done.filter((a) => !seen.includes(a.id))
+      if (!neu.length) continue
+      store(key, JSON.stringify([...seen, ...neu.map((a) => a.id)]))
+      fresh.push(...neu.map((a) => ({ dog: d, a })))
+    }
+    if (fresh.length) setTimeout(() => setUnlocks((q) => [...q, ...fresh]), 600)
+    if (seeded && !store('ddp-erfolge-intro')) {
+      store('ddp-erfolge-intro', '1')
+      toast(`🏆 Neu: Erfolge! ${seeded} hast du schon freigeschaltet.`, { action: { label: 'Ansehen', run: () => setTab('trophies') } })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress])
 
   const nameOf = (uid: string) => (uid === me ? 'Du' : (members.find((m) => m.user_id === uid)?.display_name ?? 'Jemand'))
   const dogPoops = useMemo(() => poops.filter((p) => p.dog_id === dog?.id), [poops, dog])
@@ -157,6 +224,7 @@ export function Main({
           ))}
         {tab === 'history' && dog && <History dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} />}
         {tab === 'weight' && dog && <Weight dog={dog} nameOf={nameOf} />}
+        {tab === 'trophies' && dog && progress?.[dog.id] && <Trophies dog={dog} progress={progress[dog.id]} />}
         {tab === 'pack' && (
           <Pack
             household={household}
@@ -177,6 +245,7 @@ export function Main({
             ['today', '💩', 'Heute'],
             ['history', '📅', 'Verlauf'],
             ['weight', '⚖️', 'Gewicht'],
+            ['trophies', '🏆', 'Erfolge'],
             ['pack', '🐾', 'Rudel'],
           ] as const
         ).map(([t, icon, label]) => (
@@ -186,6 +255,17 @@ export function Main({
           </button>
         ))}
       </nav>
+
+      <UnlockPopup
+        queue={unlocks}
+        onNext={() => setUnlocks((q) => q.slice(1))}
+        onShowAll={() => {
+          const first = unlocks[0]
+          setUnlocks([])
+          if (first) setDogId(first.dog.id)
+          setTab('trophies')
+        }}
+      />
     </div>
   )
 }
@@ -238,7 +318,8 @@ function Today({
       // Meilenstein feiern, wenn heute der erste Eintrag ist
       if (count === 0) {
         const next = streak(new Set([...days, todayKey]))
-        if ([3, 7, 14, 30, 50, 100, 365].includes(next)) {
+        // 7, 30 und 100 Tage feiern die Erfolge
+        if ([3, 14, 50, 365].includes(next)) {
           setTimeout(() => toast(`🏆 ${next} Tage am Stück! ${dog.name} ist eine Maschine.`), 700)
           navigator.vibrate?.([40, 60, 40, 60, 80])
         }
