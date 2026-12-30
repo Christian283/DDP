@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Coin, Skin } from './Skin'
 import { poopsFor, STAGES } from './tower'
-import { SKINS, num, type SkinId } from './xp'
+import { DAILY_CAP, FIRST_BONUS, PER_POOP, SKINS, TIER_BONUS, num, type SkinId } from './coins'
 
 const EIFFEL = poopsFor(STAGES.find((s) => s.id === 'eiffel')!.cm)
 
@@ -128,6 +128,10 @@ export function Kiosk({
               ))}
             </div>
           ))}
+          <p className="ki-how">
+            Pro Haufen gibt es {PER_POOP} Goldköttel, höchstens {DAILY_CAP}-mal pro Hund und Tag, dazu {FIRST_BONUS} für den ersten am Tag.
+            Erfolge bringen {TIER_BONUS.bronze}, {TIER_BONUS.silver} oder {TIER_BONUS.gold}.
+          </p>
         </section>
 
         <footer className="ki-foot">

@@ -1,7 +1,7 @@
 // Die Skins fürs Häufchen. Gleiche Figur wie in Poop.tsx, nur anders gefärbt und verkleidet.
 import { Poop, SantaHat } from './Poop'
 import { isXmas } from './Season'
-import type { SkinId } from './xp'
+import type { SkinId } from './coins'
 
 /** Verlauf oben/unten und Kontur */
 const LOOK: Record<Exclude<SkinId, 'original'>, [string, string, string]> = {

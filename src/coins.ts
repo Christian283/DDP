@@ -1,4 +1,4 @@
-// XP, Level und Goldköttel: werden aus den Einträgen und Erfolgen berechnet, gespeichert werden nur die Käufe.
+// Goldköttel: werden aus den Einträgen und Erfolgen berechnet, gespeichert werden nur die Käufe.
 import type { Progress } from './achievements'
 import { ACHIEVEMENTS } from './achievements'
 import type { Dog, Poop } from './api'
@@ -13,7 +13,7 @@ export const TIER_BONUS = { bronze: 50, silver: 100, gold: 250 } as const
 /** Verdienst eines Hundes an einem Tag mit n Haufen */
 export const dayEarned = (n: number) => (n > 0 ? FIRST_BONUS + Math.min(n, DAILY_CAP) * PER_POOP : 0)
 
-/** Alles, was ein Rudel je verdient hat. XP und Goldköttel entstehen immer gleichzeitig. */
+/** Alle Goldköttel, die ein Rudel je verdient hat (ohne Ausgaben). */
 export function earnedTotal(dogs: Dog[], poops: Poop[], progress: Record<string, Record<string, Progress>>) {
   const perDay = new Map<string, number>()
   for (const p of poops) {
@@ -24,32 +24,6 @@ export function earnedTotal(dogs: Dog[], poops: Poop[], progress: Record<string,
   for (const n of perDay.values()) sum += dayEarned(n)
   for (const d of dogs) for (const a of ACHIEVEMENTS) if (progress[d.id]?.[a.id]?.done) sum += TIER_BONUS[a.tier]
   return sum
-}
-
-export const LEVELS = [
-  { name: 'Welpe', xp: 0 },
-  { name: 'Schnüffler', xp: 100 },
-  { name: 'Beinchenheber', xp: 250 },
-  { name: 'Gassigänger', xp: 500 },
-  { name: 'Tütenträger', xp: 900 },
-  { name: 'Häufchenprofi', xp: 1500 },
-  { name: 'Wiesenkönig', xp: 2500 },
-  { name: 'Parklegende', xp: 4000 },
-  { name: 'Haufenmeister', xp: 6500 },
-  { name: 'Kackmeister', xp: 10000 },
-]
-
-export function levelOf(xp: number) {
-  let i = 0
-  while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++
-  const next = LEVELS[i + 1]
-  return {
-    level: i + 1,
-    name: LEVELS[i].name,
-    next,
-    missing: next ? next.xp - xp : 0,
-    part: next ? (xp - LEVELS[i].xp) / (next.xp - LEVELS[i].xp) : 1,
-  }
 }
 
 export type SkinId =
