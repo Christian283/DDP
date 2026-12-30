@@ -256,7 +256,7 @@ grant select on public.household_skins to authenticated;
 
 -- Kaufen: prüft Mitgliedschaft und Preis und verhindert, dass zwei Personen gleichzeitig zu viel ausgeben.
 -- p_earned ist der von der App berechnete Verdienst des Rudels. Schummeln ginge hier nur im eigenen Rudel.
--- Preise müssen zu SKINS in src/xp.ts passen.
+-- Preise müssen zu SKINS in src/coins.ts passen.
 create or replace function public.buy_skin(p_household uuid, p_skin text, p_earned integer)
 returns text language plpgsql security definer set search_path = public as $$
 declare

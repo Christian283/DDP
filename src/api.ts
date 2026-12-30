@@ -1,7 +1,7 @@
 // Datenzugriff. Mit Supabase-Konfiguration echt, sonst ein lokaler Demo-Modus
 // (alles nur im Browser gespeichert), damit man die App sofort ausprobieren kann.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { SKINS, type Purchase, type SkinId } from './xp'
+import { SKINS, type Purchase, type SkinId } from './coins'
 
 export type Household = { id: string; name: string }
 export type Dog = { id: string; household_id: string; name: string; emoji: string }

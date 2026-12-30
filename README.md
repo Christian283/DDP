@@ -106,11 +106,11 @@ Die Schutzregeln für den Browser (CSP usw.) stehen in `vercel.json`. Neue exter
 - **Mehr Login-Mails:** Supabase verschickt mit dem eingebauten Mailer nur wenige Mails pro Stunde. Für Familie
   und Freunde reicht das; sonst unter Authentication → Emails → SMTP einen eigenen Mailversand eintragen.
 
-## XP, Goldköttel und Skins
+## Goldköttel und Skins
 
-Jeder Haufen bringt XP (fürs Level) und genauso viele Goldköttel (für Skins am Kiosk). Beides gehört dem Rudel und wird in
-`src/xp.ts` aus den Einträgen und Erfolgen berechnet. Gespeichert werden nur die Käufe und der getragene Skin, dafür einmalig
-[`supabase/migrations/010_skins.sql`](supabase/migrations/010_skins.sql) ausführen. Preise stehen dort und in `src/xp.ts`.
+Haufen und Erfolge bringen Goldköttel für Skins am Kiosk. Sie gehören dem Rudel und werden in
+`src/coins.ts` aus den Einträgen und Erfolgen berechnet. Gespeichert werden nur die Käufe und der getragene Skin, dafür einmalig
+[`supabase/migrations/010_skins.sql`](supabase/migrations/010_skins.sql) ausführen. Preise stehen dort und in `src/coins.ts`.
 
 ## Später geplant
 

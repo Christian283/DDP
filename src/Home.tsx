@@ -25,9 +25,9 @@ import { Coin, Skin } from './Skin'
 import { Tower, TowerCard } from './Tower'
 import { CM_PER_POOP, fmtHeight, possessive } from './tower'
 import { Trophies, UnlockPopup, type Unlock } from './Trophies'
-import { LevelUp, WalkCard } from './WalkCard'
+import { WalkCard } from './WalkCard'
 import { Weight } from './Weight'
-import { SKINS, earnedTotal, levelOf, num, ownedSkins, type Purchase, type SkinId } from './xp'
+import { SKINS, earnedTotal, num, ownedSkins, type Purchase, type SkinId } from './coins'
 import { Burst, DOG_KEY, errMsg, getPosition, locationOn, store, toast, useLongPress } from './ui'
 
 let locSchemaMissing = false // nur einmal pro Sitzung meckern, falls die Spalten noch fehlen
@@ -212,9 +212,9 @@ export function Main({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress])
 
-  // ---- XP, Goldköttel und Skins: gehören dem Rudel, getragen wird pro Person ----
-  const xp = useMemo(() => (progress ? earnedTotal(dogs, poops, progress) : 0), [progress, dogs, poops])
-  const balance = Math.max(0, xp - (bought ?? []).reduce((n, b) => n + b.price, 0))
+  // ---- Goldköttel und Skins: gehören dem Rudel, getragen wird pro Person ----
+  const earned = useMemo(() => (progress ? earnedTotal(dogs, poops, progress) : 0), [progress, dogs, poops])
+  const balance = Math.max(0, earned - (bought ?? []).reduce((n, b) => n + b.price, 0))
   const owned = useMemo(() => ownedSkins((bought ?? []).map((b) => b.skin), progress ?? {}), [bought, progress])
   const skin: SkinId = SKINS.find((s) => s.id === mySkin && owned.has(s.id))?.id ?? 'original'
   const [kioskOpen, setKioskOpen] = useState(false)
@@ -235,7 +235,7 @@ export function Main({
   }
   const buy = async (id: SkinId) => {
     try {
-      const res = await api.buySkin(household.id, id, xp)
+      const res = await api.buySkin(household.id, id, earned)
       setBought(await api.listSkins(household.id))
       if (res === 'poor') {
         // Jemand anderes aus dem Rudel war schneller
@@ -251,23 +251,13 @@ export function Main({
     return true
   }
 
-  // Aufstieg feiern. Beim ersten Mal auf diesem Gerät nur still merken und auf den Kiosk hinweisen.
-  const [levelUp, setLevelUp] = useState<number | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false) // nicht über das Konsistenz-Blatt legen
+  // Beim ersten Mal auf diesem Gerät auf den Kiosk hinweisen
   useEffect(() => {
-    if (!progress) return
-    const key = 'ddp-level-' + household.id
-    const { level } = levelOf(xp)
-    const seen = Number(store(key) ?? 0)
-    if (level > seen) store(key, String(level))
-    if (!seen) {
-      if (xp > 0 && !store('ddp-kiosk-intro')) {
-        store('ddp-kiosk-intro', '1')
-        toast(`Neu: Der Kiosk hat offen. Ihr habt schon ${num(balance)} Goldköttel.`, { action: { label: 'Ansehen', run: openKiosk } })
-      }
-    } else if (level > seen) setTimeout(() => setLevelUp(level), 700) // Erfolge kommen nach 600 ms zuerst
+    if (!progress || !earned || store('ddp-kiosk-intro')) return
+    store('ddp-kiosk-intro', '1')
+    toast(`Neu: Der Kiosk hat offen. Ihr habt schon ${num(balance)} Goldköttel.`, { action: { label: 'Ansehen', run: openKiosk } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [progress, xp, household.id])
+  }, [progress, earned])
 
   const nameOf = (uid: string) => (uid === me ? 'Du' : (members.find((m) => m.user_id === uid)?.display_name ?? 'Jemand'))
   const dogPoops = useMemo(() => poops.filter((p) => p.dog_id === dog?.id), [poops, dog])
@@ -310,7 +300,7 @@ export function Main({
       <div className="view" key={tab + (dog?.id ?? '')}>
         {tab === 'today' &&
           (dog ? (
-            <Today dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} onTower={openTower} skin={skin} xp={xp} onSheet={setSheetOpen} />
+            <Today dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} onTower={openTower} skin={skin} onKiosk={openKiosk} />
           ) : loaded ? (
             <div className="card center-text">
               <p style={{ fontSize: 48, margin: 0 }}>🐕</p>
@@ -374,20 +364,6 @@ export function Main({
         />
       )}
 
-      {/* Erst die Erfolge zeigen, dann das Level, das sie vielleicht gebracht haben */}
-      {levelUp && !unlocks.length && !sheetOpen && (
-        <LevelUp
-          level={levelUp}
-          xp={xp}
-          skin={skin}
-          onClose={() => setLevelUp(null)}
-          onKiosk={() => {
-            setLevelUp(null)
-            if (!kioskOpen) openKiosk()
-          }}
-        />
-      )}
-
       <UnlockPopup
         queue={unlocks}
         onNext={() => setUnlocks((q) => q.slice(1))}
@@ -413,8 +389,7 @@ function Today({
   setPoops,
   onTower,
   skin,
-  xp,
-  onSheet,
+  onKiosk,
 }: {
   dog: Dog
   poops: PoopT[]
@@ -423,14 +398,9 @@ function Today({
   setPoops: React.Dispatch<React.SetStateAction<PoopT[]>>
   onTower: () => void
   skin: SkinId
-  xp: number
-  onSheet: (open: boolean) => void
+  onKiosk: () => void
 }) {
   const [sheet, setSheet] = useState<SheetState | null>(null)
-  useEffect(() => {
-    onSheet(!!sheet)
-    return () => onSheet(false)
-  }, [sheet, onSheet])
   const [pop, setPop] = useState(0)
   const [busy, setBusy] = useState(false)
 
@@ -555,7 +525,7 @@ function Today({
         </section>
       )}
 
-      <WalkCard count={count} xp={xp} />
+      <WalkCard count={count} onOpen={onKiosk} />
 
       <section className="card row">
         <div className="streak">
