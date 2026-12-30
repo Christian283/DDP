@@ -1,5 +1,6 @@
 // Abzeichen im Poop-Design: Medaille in Bronze/Silber/Gold, das Häufchen als Motiv mit passendem Zubehör.
 import type { Tier } from './achievements'
+import { Landmark, SIZE, type LandmarkId } from './Landmarks'
 
 const TIERS: Record<Tier, { a: string; b: string; rim: string; ribbon: string; ribbon2: string }> = {
   bronze: { a: '#f0b27a', b: '#a8642e', rim: '#7a4520', ribbon: '#3f7fc4', ribbon2: '#2b5f99' },
@@ -97,7 +98,26 @@ const star = (cx: number, cy: number, r: number, fill = '#ffd23f') => (
   />
 )
 
+/** Turm-Trophäen: das Vorbild, daneben ein gleich hoher Stapel */
+function TowerMotif({ id }: { id: LandmarkId }) {
+  const { l, r, h } = SIZE[id]
+  const s = Math.min(36 / h, 27 / (r - l))
+  const top = 62 - h * s
+  const n = Math.max(1, Math.round((62 - top - 8) / 4))
+  return (
+    <g>
+      <Landmark id={id} x={43 - ((l + r) / 2) * s} y={62} pxPerCm={s} look="farbe" stroke={1.1} />
+      {Array.from({ length: n }, (_, i) => (
+        <rect key={i} x={60.5 + (i % 2)} y={58 - i * 4} width="11" height="4.6" rx="2.2" fill="#8a5229" stroke="#5a3418" strokeWidth="1" />
+      ))}
+      <MiniPoop x={66.5} y={62 - n * 4 - 3.5} s={0.13} />
+      <path d="M30 62h40" stroke="#5a3418" strokeWidth="1.8" strokeLinecap="round" />
+    </g>
+  )
+}
+
 function Motif({ id }: { id: string }) {
+  if (id.startsWith('turm-')) return <TowerMotif id={id.slice(5) as LandmarkId} />
   switch (id) {
     case 'uhrwerk':
       return (

@@ -513,3 +513,36 @@ select.hh { appearance: none; -webkit-appearance: none; padding-right: 22px; }
   .tier-pill.silver { background: #3a3f46; color: #dfe4ea; }
   .tier-pill.gold { background: #4d3d0c; color: #ffe08a; }
 }
+
+/* ---------- Turm (Schautafel) ---------- */
+.tw { --tw-bg: #f2c230; --tw-ink: #3b2414; --tw-line: #b98a10; --tw-soft: #5e430a; --tw-edge: #3b2414; background: var(--tw-bg); color: var(--tw-ink); }
+@media (prefers-color-scheme: dark) {
+  .tw { --tw-bg: #3a2a0c; --tw-ink: #f2c230; --tw-line: #6b5015; --tw-soft: #cfa73a; --tw-edge: #1d1206; }
+}
+.tw-svg { display: block; width: 100%; height: auto; }
+.tw-mark { font-size: 13px; font-weight: 700; fill: var(--tw-soft); stroke: var(--tw-bg); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.tw-label { font-size: 13px; font-weight: 700; fill: var(--tw-ink); }
+.tw-label.me { font-weight: 900; }
+.tw-stack { transform-box: fill-box; transform-origin: bottom; animation: grow 0.8s cubic-bezier(.2,1.1,.4,1); }
+.tw-card { display: block; width: 100%; border: none; border-radius: 20px; padding: 14px 0 0; margin: 12px 0; overflow: hidden; text-align: left; }
+.tw-card:active { transform: scale(0.985); }
+.tw-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 16px 8px; }
+.tw-card-head b { font-weight: 800; line-height: 1.25; }
+.tw-card-head strong { font-size: 1.3rem; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tw-page { position: fixed; inset: 0; z-index: 15; overflow-y: auto; overscroll-behavior: contain; animation: fade 0.2s ease-out; }
+.tw-inner { max-width: 520px; margin: 0 auto; padding: max(8px, env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom)); }
+.tw-top { display: flex; align-items: center; padding: 0 8px; }
+.tw-top button { width: 44px; height: 44px; border: none; background: none; padding: 10px; }
+.tw-top h1 { font-size: 1.25rem; font-weight: 800; margin: 0 0 0 2px; }
+.tw-height { padding: 0 18px; }
+.tw-height b { display: block; font-size: 4.3rem; line-height: 1.05; font-weight: 900; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tw-height p { font-weight: 700; margin: 0; }
+.tw-list { list-style: none; margin: 8px 0 0; padding: 0 18px; }
+.tw-list li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1.5px solid var(--tw-line); }
+.tw-list li:first-child { border-top: none; }
+.tw-list i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--tw-ink); }
+.tw-list i.done { background: var(--tw-ink); }
+.tw-list b { flex: 1; min-width: 0; font-weight: 800; font-size: 0.95rem; }
+.tw-list span { font-size: 0.88rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tw-list em { font-style: normal; font-size: 0.88rem; font-weight: 700; width: 6.6em; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tw-note { padding: 10px 18px 0; font-size: 0.82rem; color: var(--tw-soft); }

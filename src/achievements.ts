@@ -1,9 +1,10 @@
 // Erfolge (Trophäen): werden komplett aus den vorhandenen Einträgen berechnet, pro Hund.
 import type { Member, Poop, Weight } from './api'
 import { addDays, dayKey, startOfDay } from './lib'
+import { CM_PER_POOP, STAGES, fmtStage, poopsFor } from './tower'
 
 export type Tier = 'bronze' | 'silver' | 'gold'
-export type Group = 'Streaks' | 'Konsistenz' | 'Timing & Menge' | 'Rudel & Extras'
+export type Group = 'Streaks' | 'Konsistenz' | 'Timing & Menge' | 'Turm' | 'Rudel & Extras'
 
 export type AchievementDef = {
   id: string
@@ -191,9 +192,22 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     group: 'Rudel & Extras',
     unit: '',
   },
+  // Turm: eine Trophäe pro Höhe
+  ...STAGES.map(
+    (s, i): AchievementDef => ({
+      id: 'turm-' + s.id,
+      emoji: '',
+      title: s.name,
+      desc: `Der Turm ist ${fmtStage(s.cm)} hoch (${poopsFor(s.cm).toLocaleString('de-DE')} Haufen zu je ${CM_PER_POOP} cm)`,
+      cheer: (d) => `Alle Haufen von ${d} übereinander sind jetzt so hoch wie ${s.like}: ${fmtStage(s.cm)}!`,
+      tier: i < 3 ? 'bronze' : i < 6 ? 'silver' : 'gold',
+      group: 'Turm',
+      unit: 'Haufen',
+    }),
+  ),
 ]
 
-export const GROUPS: Group[] = ['Streaks', 'Konsistenz', 'Timing & Menge', 'Rudel & Extras']
+export const GROUPS: Group[] = ['Streaks', 'Konsistenz', 'Timing & Menge', 'Turm', 'Rudel & Extras']
 
 /** Nachgetragen = mehr als 15 Minuten nach dem Zeitpunkt eingetragen (braucht Spalte created_at). */
 export const isBackdated = (p: Poop) =>
@@ -309,6 +323,9 @@ export function evaluate({ poops, weights, members }: Ctx): Record<string, Progr
     const hasCol = ps.some((p) => p.created_at !== undefined)
     out.zeitreise = count(10, ps.filter(isBackdated), hasCol || !ps.length ? undefined : 'Braucht noch das Datenbank-Update 008')
   }
+
+  // Turm
+  for (const s of STAGES) out['turm-' + s.id] = count(poopsFor(s.cm), ps)
 
   // Rudel & Extras
   {

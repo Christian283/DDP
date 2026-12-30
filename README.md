@@ -62,6 +62,11 @@ ist im Rudel. Freunde mit eigenem Hund legen einfach ihr eigenes Rudel an.
 - **Eintrag antippen** (Heute oder Verlauf): Konsistenz, Uhrzeit, Notiz ändern oder löschen (mit „Wiederherstellen“).
 - **Verlauf → Nachtragen**: vergessene Häufchen mit Uhrzeit nachtragen.
 
+## Turm
+
+Alle Häufchen eines Hundes übereinander, 5 cm pro Eintrag (`CM_PER_POOP` in `src/tower.ts`). Die Karte auf „Heute“ öffnet
+den Größenvergleich vom Gartenzwerg bis zum Eiffelturm. Jede Höhe ist auch ein Erfolg (`turm-…`). Kein Datenbank-Update nötig.
+
 ## Standort (optional)
 
 Unter **Rudel → Einstellungen** kann jede Person für ihr Gerät „📍 Standort beim Eintragen speichern“ einschalten
