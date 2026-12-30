@@ -233,7 +233,7 @@ alter table public.poops alter column created_at set default now();
 
 notify pgrst, 'reload schema';
 
--- ============ Skins (Update 9, siehe migrations/009_skins.sql) ============
+-- ============ Skins (Update 10, siehe migrations/010_skins.sql) ============
 
 create table if not exists public.household_skins (
   household_id uuid not null references public.households (id) on delete cascade,
@@ -285,5 +285,6 @@ grant execute on function public.buy_skin(uuid, text, integer) to authenticated;
 
 -- Getragener Skin, pro Person (leer = Original)
 alter table public.profiles add column if not exists skin text;
+grant update (skin) on public.profiles to authenticated;
 
 notify pgrst, 'reload schema';

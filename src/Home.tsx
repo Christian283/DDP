@@ -57,7 +57,7 @@ export function Main({
   const [poops, setPoops] = useState<PoopT[]>([])
   const [me, setMe] = useState<string>('')
   const [weights, setWeights] = useState<WeightT[]>([])
-  // null = noch nicht geladen oder Datenbank-Update 009 fehlt
+  // null = noch nicht geladen oder Datenbank-Update 010 fehlt
   const [bought, setBought] = useState<Purchase[] | null>(null)
   const [mySkin, setMySkin] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)

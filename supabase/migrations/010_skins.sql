@@ -1,4 +1,4 @@
--- DDP Update 9: Skins – was das Rudel am Kiosk gekauft hat und welchen Skin jede Person trägt
+-- DDP Update 10: Skins – was das Rudel am Kiosk gekauft hat und welchen Skin jede Person trägt
 -- Einmal im Supabase SQL Editor ausführen. Kann gefahrlos mehrfach ausgeführt werden.
 -- XP und Goldköttel stehen nicht in der Datenbank, die App rechnet sie aus den Einträgen und Erfolgen aus.
 
@@ -52,5 +52,6 @@ grant execute on function public.buy_skin(uuid, text, integer) to authenticated;
 
 -- Getragener Skin, pro Person (leer = Original)
 alter table public.profiles add column if not exists skin text;
+grant update (skin) on public.profiles to authenticated;
 
 notify pgrst, 'reload schema';

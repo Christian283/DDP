@@ -103,7 +103,7 @@ seiner E-Mail eingibt, bekommt ein Konto und legt sein eigenes Rudel an. Dafür 
 
 Jeder Haufen bringt XP (fürs Level) und genauso viele Goldköttel (für Skins am Kiosk). Beides gehört dem Rudel und wird in
 `src/xp.ts` aus den Einträgen und Erfolgen berechnet. Gespeichert werden nur die Käufe und der getragene Skin, dafür einmalig
-[`supabase/migrations/009_skins.sql`](supabase/migrations/009_skins.sql) ausführen. Preise stehen dort und in `src/xp.ts`.
+[`supabase/migrations/010_skins.sql`](supabase/migrations/010_skins.sql) ausführen. Preise stehen dort und in `src/xp.ts`.
 
 ## Später geplant
 
