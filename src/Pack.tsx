@@ -31,6 +31,9 @@ export function Pack({
   const [hhName, setHhName] = useState(household.name)
   const [saved, setSaved] = useState('')
   const [leaving, setLeaving] = useState(false)
+  const [openInvites, setOpenInvites] = useState(0)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const iAmOwner = members.some((m) => m.user_id === me && m.role === 'owner')
   const [loc, setLoc] = useState(locationOn())
   const [locBusy, setLocBusy] = useState(false)
   const [push, setPush] = useState(false)
@@ -40,6 +43,11 @@ export function Pack({
   useEffect(() => {
     pushEnabled().then(setPush).catch(() => {})
   }, [])
+
+  const loadInvites = () => api.countInvites(household.id).then(setOpenInvites).catch(() => {})
+  useEffect(() => {
+    loadInvites()
+  }, [household.id])
 
   const togglePush = async (on: boolean) => {
     if (api.demo) return toast('Im Demo-Modus gibt es keine Benachrichtigungen')
@@ -100,6 +108,7 @@ export function Pack({
       const t = await api.createInvite(household.id)
       const l = `${location.origin}/?invite=${t}`
       setLink(l)
+      loadInvites()
       if (navigator.share) {
         navigator.share({ title: 'DDP', text: `Komm in unser Rudel „${household.name}“ bei DDP 💩`, url: l }).catch(() => {})
       }
@@ -158,6 +167,33 @@ export function Pack({
               {m.display_name}
               {m.user_id === me && <span className="muted"> (du)</span>}
               {m.role === 'owner' && <span className="pill">Chef</span>}
+              {iAmOwner && m.user_id !== me && removing !== m.user_id && (
+                <button className="link danger-link" onClick={() => setRemoving(m.user_id)}>
+                  entfernen
+                </button>
+              )}
+              {removing === m.user_id && (
+                <div className="confirm">
+                  <span>{m.display_name} aus dem Rudel entfernen? Die Einträge bleiben, offene Einladungslinks werden ungültig.</span>
+                  <button
+                    className="danger"
+                    onClick={() =>
+                      run('Entfernen', async () => {
+                        await api.removeMember(household.id, m.user_id)
+                        setRemoving(null)
+                        setLink('')
+                        await reload()
+                        await loadInvites()
+                      })
+                    }
+                  >
+                    Entfernen
+                  </button>
+                  <button className="link" onClick={() => setRemoving(null)}>
+                    Nein
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -172,6 +208,24 @@ export function Pack({
             </button>
             <p className="muted small">Link ist 14 Tage gültig. Wer ihn öffnet und sich anmeldet, ist im Rudel.</p>
           </div>
+        )}
+        {openInvites > 0 && (
+          <p className="muted small">
+            {openInvites === 1 ? 'Ein Einladungslink ist' : `${openInvites} Einladungslinks sind`} noch gültig.{' '}
+            <button
+              className="link"
+              onClick={() =>
+                run('Zurückziehen', async () => {
+                  await api.revokeInvites(household.id)
+                  setLink('')
+                  await loadInvites()
+                  toast('Alte Einladungslinks gehen jetzt nicht mehr')
+                })
+              }
+            >
+              {openInvites === 1 ? 'Zurückziehen' : 'Alle zurückziehen'}
+            </button>
+          </p>
         )}
       </section>
 
@@ -481,7 +535,7 @@ function AccessCodes() {
         <ul className="plain codes">
           {codes.map((c) => (
             <li key={c.code}>
-              <span className={'mono' + (c.used_at ? ' muted' : '')}>{prettyCode(c.code)}</span>
+              <span className={'mono' + (c.used_at ? ' muted' : '')}>{c.used_at ? '••••-••••' : prettyCode(c.code)}</span>
               {c.used_at ? (
                 <span className="pill">benutzt</span>
               ) : (

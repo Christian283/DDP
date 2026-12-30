@@ -1,6 +1,7 @@
 -- DDP – Daily Dog Poop: Datenbank-Schema für Supabase
 -- Einmal komplett im Supabase SQL Editor ausführen.
 -- Jeder Haushalt sieht nur seine eigenen Daten (Row Level Security).
+-- Danach die Updates aus supabase/migrations ausführen, darunter 009_sicherheit.sql (schränkt die Rechte von hier ein).
 
 -- ============ Tabellen ============
 
