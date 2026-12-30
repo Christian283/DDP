@@ -19,6 +19,8 @@ import {
 } from './lib'
 import { Pack } from './Pack'
 import { Poop } from './Poop'
+import { Tower, TowerCard } from './Tower'
+import { CM_PER_POOP, fmtHeight, possessive } from './tower'
 import { Trophies, UnlockPopup, type Unlock } from './Trophies'
 import { Weight } from './Weight'
 import { Burst, DOG_KEY, errMsg, getPosition, locationOn, store, toast, useLongPress } from './ui'
@@ -137,6 +139,12 @@ export function Main({
     if (loaded) api.listWeights(household.id).then(setWeights, () => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
+  const [towerOpen, setTowerOpen] = useState(false)
+  const openTower = () => {
+    history.pushState({ turm: true }, '')
+    setTowerOpen(true)
+  }
+  const closeTower = useCallback(() => setTowerOpen(false), [])
   const [unlocks, setUnlocks] = useState<Unlock[]>([])
   useEffect(() => {
     if (!progress) return
@@ -149,6 +157,7 @@ export function Main({
       if (raw == null) {
         // erstes Mal auf diesem Gerät: schon Erreichtes still merken statt alles auf einmal zu feiern
         store(key, JSON.stringify(done.map((a) => a.id)))
+        store('ddp-turm-' + d.id, '1')
         seeded += done.length
         continue
       }
@@ -158,6 +167,26 @@ export function Main({
       } catch {
         /* kaputt – neu anfangen */
       }
+      // Turm ist neu dazugekommen: schon erreichte Höhen beim ersten Mal still merken, ein Hinweis reicht
+      if (!store('ddp-turm-' + d.id)) {
+        const tower = done.filter((a) => a.group === 'Turm')
+        seen = [...seen, ...tower.map((a) => a.id)]
+        store(key, JSON.stringify(seen))
+        if (tower.length && !store('ddp-turm-intro')) {
+          store('ddp-turm-intro', '1')
+          const n = poops.filter((p) => p.dog_id === d.id).length
+          toast(`Neu: ${possessive(d.name)} Turm ist schon ${fmtHeight(n * CM_PER_POOP)} hoch.`, {
+            action: {
+              label: 'Ansehen',
+              run: () => {
+                setDogId(d.id)
+                openTower()
+              },
+            },
+          })
+        }
+      }
+      store('ddp-turm-' + d.id, '1')
       const neu = done.filter((a) => !seen.includes(a.id))
       if (!neu.length) continue
       store(key, JSON.stringify([...seen, ...neu.map((a) => a.id)]))
@@ -206,7 +235,7 @@ export function Main({
       <div className="view" key={tab + (dog?.id ?? '')}>
         {tab === 'today' &&
           (dog ? (
-            <Today dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} />
+            <Today dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} onTower={openTower} />
           ) : loaded ? (
             <div className="card center-text">
               <p style={{ fontSize: 48, margin: 0 }}>🐕</p>
@@ -256,12 +285,15 @@ export function Main({
         ))}
       </nav>
 
+      {towerOpen && dog && <Tower dog={dog} poops={dogPoops} onClose={closeTower} />}
+
       <UnlockPopup
         queue={unlocks}
         onNext={() => setUnlocks((q) => q.slice(1))}
         onShowAll={() => {
           const first = unlocks[0]
           setUnlocks([])
+          if (towerOpen) history.back()
           if (first) setDogId(first.dog.id)
           setTab('trophies')
         }}
@@ -278,12 +310,14 @@ function Today({
   nameOf,
   reload,
   setPoops,
+  onTower,
 }: {
   dog: Dog
   poops: PoopT[]
   nameOf: (id: string) => string
   reload: () => Promise<void>
   setPoops: React.Dispatch<React.SetStateAction<PoopT[]>>
+  onTower: () => void
 }) {
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [pop, setPop] = useState(0)
@@ -424,6 +458,8 @@ function Today({
           ))}
         </div>
       </section>
+
+      <TowerCard dog={dog} count={poops.length} onOpen={onTower} />
 
       {today.length > 0 && (
         <section className="card">

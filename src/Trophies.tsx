@@ -82,7 +82,7 @@ function TrophySheet({ a, p, dog, onClose }: { a: AchievementDef; p: Progress; d
           <Badge id={a.id} tier={a.tier} locked={!p.done} size={150} />
         </div>
         <h2>
-          {a.emoji} {a.title}
+          {`${a.emoji} ${a.title}`.trim()}
         </h2>
         <p className={'tier-pill ' + a.tier}>{TIER_LABEL[a.tier]}</p>
         <p>{a.desc}</p>
