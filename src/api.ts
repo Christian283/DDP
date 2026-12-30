@@ -50,6 +50,12 @@ export interface Api {
   inviteInfo(token: string): Promise<string | null>
   acceptInvite(token: string): Promise<string>
   createInvite(householdId: string): Promise<string>
+  /** Anzahl der Einladungslinks, die noch gültig sind */
+  countInvites(householdId: string): Promise<number>
+  /** Alle Einladungslinks des Rudels ungültig machen */
+  revokeInvites(householdId: string): Promise<void>
+  /** Nur für den Chef: jemanden aus dem Rudel entfernen */
+  removeMember(householdId: string, userId: string): Promise<void>
   listMembers(householdId: string): Promise<Member[]>
   listDogs(householdId: string): Promise<Dog[]>
   addDog(householdId: string, name: string, emoji: string): Promise<void>
@@ -135,6 +141,8 @@ function must<R extends Res>(res: R): Extract<R, { error: null }>['data'] {
   return res.data as Extract<R, { error: null }>['data']
 }
 
+const UPDATE_SICHERHEIT = 'Das hat nicht geklappt. Entweder ist es schon erledigt, oder das Datenbank-Update update-sicherheit.sql fehlt noch.'
+
 function supabaseApi(sb: SupabaseClient): Api {
   const uid = async () => {
     const { data } = await sb.auth.getSession()
@@ -202,6 +210,23 @@ function supabaseApi(sb: SupabaseClient): Api {
     async createInvite(householdId) {
       const d = must(await sb.from('invites').insert({ household_id: householdId }).select('token').single())
       return d.token as string
+    },
+    async countInvites(householdId) {
+      const rows = must(
+        await sb.from('invites').select('token').eq('household_id', householdId).gt('expires_at', new Date().toISOString()),
+      )
+      return rows?.length ?? 0
+    },
+    async revokeInvites(householdId) {
+      // Ohne passende Regel löscht die Datenbank still nichts, daher die gelöschten Zeilen prüfen
+      const rows = must(await sb.from('invites').delete().eq('household_id', householdId).select('token'))
+      if (!rows?.length) throw new Error(UPDATE_SICHERHEIT)
+    },
+    async removeMember(householdId, userId) {
+      const rows = must(
+        await sb.from('household_members').delete().eq('household_id', householdId).eq('user_id', userId).select('user_id'),
+      )
+      if (!rows?.length) throw new Error(UPDATE_SICHERHEIT)
     },
     async listMembers(householdId) {
       const ms = must(await sb.from('household_members').select('user_id,role').eq('household_id', householdId)) ?? []
@@ -483,6 +508,18 @@ function demoApi(): Api {
       db.invites[t] = householdId
       save()
       return t
+    },
+    async countInvites(householdId) {
+      return Object.values(db.invites).filter((h) => h === householdId).length
+    },
+    async revokeInvites(householdId) {
+      for (const [t, h] of Object.entries(db.invites)) if (h === householdId) delete db.invites[t]
+      save()
+    },
+    async removeMember(householdId, userId) {
+      const h = db.households.find((x) => x.id === householdId)
+      if (h) h.members = h.members.filter((m) => m.user_id !== userId)
+      await this.revokeInvites(householdId)
     },
     async listMembers(householdId) {
       return db.households.find((h) => h.id === householdId)?.members ?? []

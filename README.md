@@ -92,6 +92,13 @@ seiner E-Mail eingibt, bekommt ein Konto und legt sein eigenes Rudel an. Dafür 
 [`supabase/migrations/006_zugangscodes.sql`](supabase/migrations/006_zugangscodes.sql) ausführen und in Supabase
 **Authentication → Sign In / Providers → Email → Confirm email** ausschalten. Details: [docs/LOGIN.md](docs/LOGIN.md).
 
+## Sicherheit
+
+[`supabase/migrations/009_sicherheit.sql`](supabase/migrations/009_sicherheit.sql) einmalig ausführen: benutzte Zugangscodes
+werden unkenntlich, Einladungslinks lassen sich zurückziehen, der Chef kann Mitglieder entfernen, und über die API sind nur
+noch die Felder änderbar, die die App braucht. Neue Spalten brauchen deshalb ein eigenes `grant update (spalte)`.
+Die Schutzregeln für den Browser (CSP usw.) stehen in `vercel.json`. Neue externe Dienste dort eintragen.
+
 ## Optional
 
 - **Google-Login:** Schritt für Schritt in [docs/LOGIN.md](docs/LOGIN.md). Danach in `src/api.ts`

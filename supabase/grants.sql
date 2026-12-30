@@ -11,3 +11,6 @@ grant execute on all functions in schema public to authenticated;
 
 -- Einladungsname vor dem Login anzeigen
 grant execute on function public.invite_info(uuid) to anon;
+
+-- Welche Felder änderbar sind, schränkt migrations/009_sicherheit.sql ein.
+-- Nach diesen Rechten hier also immer 009 (nochmal) ausführen.
