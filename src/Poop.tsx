@@ -45,15 +45,19 @@ export function Poop({
           <ellipse cx="54" cy="38" rx="9" ry="3.5" fill="#fff" opacity=".25" />
         </g>
       )}
-      {hat && (
-        // Weihnachtsmütze, leicht schief aufgesetzt
-        <g className="hat" opacity={ghost ? 0.5 : 1} strokeLinejoin="round" strokeLinecap="round">
-          <path d="M40 36C44 18 62 6 82 8c6 1 10 4 12 9-8-3-14 0-16 6l4 13z" fill="#d6372b" stroke="#8e1f17" strokeWidth="3" />
-          <path d="M60 14c6-3 13-4 19-2" fill="none" stroke="#fff" strokeWidth="2.5" opacity=".35" />
-          <rect x="34" y="31" width="54" height="13" rx="6.5" fill="#fffaf3" stroke="#c9b8a4" strokeWidth="2.5" />
-          <circle cx="95" cy="19" r="7" fill="#fffaf3" stroke="#c9b8a4" strokeWidth="2.5" />
-        </g>
-      )}
+      {hat && <SantaHat faded={ghost} />}
     </svg>
+  )
+}
+
+/** Weihnachtsmütze, leicht schief aufgesetzt */
+export function SantaHat({ faded = false }: { faded?: boolean }) {
+  return (
+    <g className="hat" opacity={faded ? 0.5 : 1} strokeLinejoin="round" strokeLinecap="round">
+      <path d="M40 36C44 18 62 6 82 8c6 1 10 4 12 9-8-3-14 0-16 6l4 13z" fill="#d6372b" stroke="#8e1f17" strokeWidth="3" />
+      <path d="M60 14c6-3 13-4 19-2" fill="none" stroke="#fff" strokeWidth="2.5" opacity=".35" />
+      <rect x="34" y="31" width="54" height="13" rx="6.5" fill="#fffaf3" stroke="#c9b8a4" strokeWidth="2.5" />
+      <circle cx="95" cy="19" r="7" fill="#fffaf3" stroke="#c9b8a4" strokeWidth="2.5" />
+    </g>
   )
 }

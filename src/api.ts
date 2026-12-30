@@ -1,6 +1,7 @@
 // Datenzugriff. Mit Supabase-Konfiguration echt, sonst ein lokaler Demo-Modus
 // (alles nur im Browser gespeichert), damit man die App sofort ausprobieren kann.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { SKINS, type Purchase, type SkinId } from './xp'
 
 export type Household = { id: string; name: string }
 export type Dog = { id: string; household_id: string; name: string; emoji: string }
@@ -76,6 +77,13 @@ export interface Api {
   addWeight(dog: Dog, kg: number, at?: string, note?: string | null): Promise<Weight>
   updateWeight(id: string, patch: WeightPatch): Promise<void>
   deleteWeight(id: string): Promise<void>
+  /** Gekaufte Skins des Rudels */
+  listSkins(householdId: string): Promise<Purchase[]>
+  /** Kauft fürs Rudel. earned = alles bisher Verdiente; 'poor' = reicht nicht mehr, 'owned' = gab es schon */
+  buySkin(householdId: string, skin: SkinId, earned: number): Promise<'ok' | 'owned' | 'poor'>
+  /** Skin, den man selbst trägt (null = Original) */
+  getSkin(): Promise<string | null>
+  setSkin(skin: string | null): Promise<void>
 }
 
 // Öffentliche Supabase-Zugangsdaten (publishable key, durch RLS geschützt).
@@ -347,6 +355,19 @@ function supabaseApi(sb: SupabaseClient): Api {
     async deleteWeight(id) {
       must(await sb.from('dog_weights').delete().eq('id', id))
     },
+    async listSkins(householdId) {
+      return must(await sb.from('household_skins').select('skin,price').eq('household_id', householdId)) ?? []
+    },
+    async buySkin(householdId, skin, earned) {
+      return must(await sb.rpc('buy_skin', { p_household: householdId, p_skin: skin, p_earned: earned })) as 'ok' | 'owned' | 'poor'
+    },
+    async getSkin() {
+      const d = must(await sb.from('profiles').select('skin').eq('id', await uid()).maybeSingle())
+      return d?.skin ?? null
+    },
+    async setSkin(skin) {
+      must(await sb.from('profiles').update({ skin }).eq('id', await uid()))
+    },
     subscribe(householdId, onChange) {
       const ch = sb
         .channel('poops-' + householdId)
@@ -370,6 +391,8 @@ type DemoDb = {
   dogs: Dog[]
   poops: Poop[]
   weights?: Weight[]
+  skins?: (Purchase & { household_id: string })[]
+  skin?: string | null
   invites: Record<string, string>
 }
 const DEMO_KEY = 'ddp-demo-db'
@@ -564,6 +587,26 @@ function demoApi(): Api {
     },
     async deleteWeight(id) {
       db.weights = (db.weights ?? []).filter((w) => w.id !== id)
+      save()
+    },
+    async listSkins(householdId) {
+      return (db.skins ?? []).filter((s) => s.household_id === householdId)
+    },
+    async buySkin(householdId, skin, earned) {
+      const mine = (db.skins ?? []).filter((s) => s.household_id === householdId)
+      const price = SKINS.find((s) => s.id === skin)?.price
+      if (price == null) throw new Error('unknown skin')
+      if (mine.some((s) => s.skin === skin)) return 'owned'
+      if (earned - mine.reduce((n, s) => n + s.price, 0) < price) return 'poor'
+      db.skins = [...(db.skins ?? []), { household_id: householdId, skin, price }]
+      save()
+      return 'ok'
+    },
+    async getSkin() {
+      return db.skin ?? null
+    },
+    async setSkin(skin) {
+      db.skin = skin
       save()
     },
     subscribe(_hid, onChange) {
