@@ -99,6 +99,12 @@ seiner E-Mail eingibt, bekommt ein Konto und legt sein eigenes Rudel an. Dafür 
 - **Mehr Login-Mails:** Supabase verschickt mit dem eingebauten Mailer nur wenige Mails pro Stunde. Für Familie
   und Freunde reicht das; sonst unter Authentication → Emails → SMTP einen eigenen Mailversand eintragen.
 
+## XP, Goldköttel und Skins
+
+Jeder Haufen bringt XP (fürs Level) und genauso viele Goldköttel (für Skins am Kiosk). Beides gehört dem Rudel und wird in
+`src/xp.ts` aus den Einträgen und Erfolgen berechnet. Gespeichert werden nur die Käufe und der getragene Skin, dafür einmalig
+[`supabase/migrations/010_skins.sql`](supabase/migrations/010_skins.sql) ausführen. Preise stehen dort und in `src/xp.ts`.
+
 ## Später geplant
 
 - Android-Homescreen-Widget mit denselben Daten
@@ -110,5 +116,6 @@ supabase/schema.sql   Tabellen, Rechte (RLS), Funktionen für Rudel anlegen / Ei
 src/api.ts            Datenzugriff (Supabase oder Demo-Modus)
 src/App.tsx           Alle Screens: Login, Einladung, Onboarding, Heute, Verlauf, Rudel
 src/Poop.tsx          Das Häufchen als SVG
+src/Skin.tsx          Die Skins fürs Häufchen
 public/               Manifest, Icons, Service Worker
 ```

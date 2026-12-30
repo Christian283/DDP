@@ -10,6 +10,7 @@ import {
   consistencyOf,
   dayKey,
   dayLabel,
+  dbUpdateHint,
   healthHint,
   startOfDay,
   statusText,
@@ -17,12 +18,16 @@ import {
   time,
   weekday,
 } from './lib'
+import { Kiosk } from './Kiosk'
 import { Pack } from './Pack'
 import { Poop } from './Poop'
+import { Coin, Skin } from './Skin'
 import { Tower, TowerCard } from './Tower'
 import { CM_PER_POOP, fmtHeight, possessive } from './tower'
 import { Trophies, UnlockPopup, type Unlock } from './Trophies'
+import { LevelUp, WalkCard } from './WalkCard'
 import { Weight } from './Weight'
+import { SKINS, earnedTotal, levelOf, num, ownedSkins, type Purchase, type SkinId } from './xp'
 import { Burst, DOG_KEY, errMsg, getPosition, locationOn, store, toast, useLongPress } from './ui'
 
 let locSchemaMissing = false // nur einmal pro Sitzung meckern, falls die Spalten noch fehlen
@@ -52,6 +57,9 @@ export function Main({
   const [poops, setPoops] = useState<PoopT[]>([])
   const [me, setMe] = useState<string>('')
   const [weights, setWeights] = useState<WeightT[]>([])
+  // null = noch nicht geladen oder Datenbank-Update 010 fehlt
+  const [bought, setBought] = useState<Purchase[] | null>(null)
+  const [mySkin, setMySkin] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const known = useRef<Set<string> | null>(null)
   // Ältere Einträge (für die Erfolge) nur einmal laden, danach nur die letzten 60 Tage neu holen
@@ -61,12 +69,14 @@ export function Main({
     try {
       const cutoff = addDays(startOfDay(new Date()), -60)
       const first = older.current === null
-      const [ds, ms, recent, u, ws] = await Promise.all([
+      const [ds, ms, recent, u, ws, sk, wear] = await Promise.all([
         api.listDogs(household.id),
         api.listMembers(household.id),
         api.listPoops(household.id, first ? new Date(0) : cutoff),
         api.getUser(),
         api.listWeights(household.id).catch(() => [] as WeightT[]), // Tabelle fehlt evtl. noch
+        api.listSkins(household.id).catch(() => null),
+        api.getSkin().catch(() => undefined),
       ])
       if (first) older.current = recent.filter((p) => new Date(p.logged_at) < cutoff)
       const ps = first ? recent : [...recent.filter((p) => new Date(p.logged_at) >= cutoff), ...older.current!]
@@ -86,6 +96,8 @@ export function Main({
       setMembers(ms)
       setPoops(ps)
       setWeights(ws)
+      if (sk) setBought(sk)
+      if (wear !== undefined) setMySkin(wear)
       setMe(u?.id ?? '')
       setLoaded(true)
     } catch (e) {
@@ -200,6 +212,63 @@ export function Main({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress])
 
+  // ---- XP, Goldköttel und Skins: gehören dem Rudel, getragen wird pro Person ----
+  const xp = useMemo(() => (progress ? earnedTotal(dogs, poops, progress) : 0), [progress, dogs, poops])
+  const balance = Math.max(0, xp - (bought ?? []).reduce((n, b) => n + b.price, 0))
+  const owned = useMemo(() => ownedSkins((bought ?? []).map((b) => b.skin), progress ?? {}), [bought, progress])
+  const skin: SkinId = SKINS.find((s) => s.id === mySkin && owned.has(s.id))?.id ?? 'original'
+  const [kioskOpen, setKioskOpen] = useState(false)
+  const openKiosk = () => {
+    history.pushState({ kiosk: true }, '')
+    setKioskOpen(true)
+  }
+  const closeKiosk = useCallback(() => setKioskOpen(false), [])
+  const wear = async (id: SkinId) => {
+    try {
+      await api.setSkin(id === 'original' ? null : id)
+      setMySkin(id)
+      return true
+    } catch (e) {
+      toast(dbUpdateHint(errMsg(e)), { kind: 'error' })
+      return false
+    }
+  }
+  const buy = async (id: SkinId) => {
+    try {
+      const res = await api.buySkin(household.id, id, xp)
+      setBought(await api.listSkins(household.id))
+      if (res === 'poor') {
+        // Jemand anderes aus dem Rudel war schneller
+        toast('Dafür reichen eure Goldköttel nicht mehr.', { kind: 'error' })
+        return false
+      }
+    } catch (e) {
+      toast(dbUpdateHint(errMsg(e)), { kind: 'error' })
+      return false
+    }
+    navigator.vibrate?.([30, 40, 60])
+    await wear(id)
+    return true
+  }
+
+  // Aufstieg feiern. Beim ersten Mal auf diesem Gerät nur still merken und auf den Kiosk hinweisen.
+  const [levelUp, setLevelUp] = useState<number | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false) // nicht über das Konsistenz-Blatt legen
+  useEffect(() => {
+    if (!progress) return
+    const key = 'ddp-level-' + household.id
+    const { level } = levelOf(xp)
+    const seen = Number(store(key) ?? 0)
+    if (level > seen) store(key, String(level))
+    if (!seen) {
+      if (xp > 0 && !store('ddp-kiosk-intro')) {
+        store('ddp-kiosk-intro', '1')
+        toast(`Neu: Der Kiosk hat offen. Ihr habt schon ${num(balance)} Goldköttel.`, { action: { label: 'Ansehen', run: openKiosk } })
+      }
+    } else if (level > seen) setTimeout(() => setLevelUp(level), 700) // Erfolge kommen nach 600 ms zuerst
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress, xp, household.id])
+
   const nameOf = (uid: string) => (uid === me ? 'Du' : (members.find((m) => m.user_id === uid)?.display_name ?? 'Jemand'))
   const dogPoops = useMemo(() => poops.filter((p) => p.dog_id === dog?.id), [poops, dog])
 
@@ -220,6 +289,12 @@ export function Main({
         ) : (
           <span className="hh">{household.name}</span>
         )}
+        {loaded && tab === 'today' && dog && (
+          <button className="wallet" onClick={openKiosk} aria-label={`Kiosk öffnen, ${num(balance)} Goldköttel`}>
+            <Coin size={24} />
+            {num(balance)}
+          </button>
+        )}
       </header>
 
       {dogs.length > 1 && tab !== 'pack' && (
@@ -235,7 +310,7 @@ export function Main({
       <div className="view" key={tab + (dog?.id ?? '')}>
         {tab === 'today' &&
           (dog ? (
-            <Today dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} onTower={openTower} />
+            <Today dog={dog} poops={dogPoops} nameOf={nameOf} reload={load} setPoops={setPoops} onTower={openTower} skin={skin} xp={xp} onSheet={setSheetOpen} />
           ) : loaded ? (
             <div className="card center-text">
               <p style={{ fontSize: 48, margin: 0 }}>🐕</p>
@@ -287,6 +362,32 @@ export function Main({
 
       {towerOpen && dog && <Tower dog={dog} poops={dogPoops} onClose={closeTower} />}
 
+      {kioskOpen && (
+        <Kiosk
+          balance={balance}
+          owned={owned}
+          worn={skin}
+          towerCount={Math.max(0, ...dogs.map((d) => poops.filter((p) => p.dog_id === d.id).length))}
+          onBuy={buy}
+          onWear={wear}
+          onClose={closeKiosk}
+        />
+      )}
+
+      {/* Erst die Erfolge zeigen, dann das Level, das sie vielleicht gebracht haben */}
+      {levelUp && !unlocks.length && !sheetOpen && (
+        <LevelUp
+          level={levelUp}
+          xp={xp}
+          skin={skin}
+          onClose={() => setLevelUp(null)}
+          onKiosk={() => {
+            setLevelUp(null)
+            if (!kioskOpen) openKiosk()
+          }}
+        />
+      )}
+
       <UnlockPopup
         queue={unlocks}
         onNext={() => setUnlocks((q) => q.slice(1))}
@@ -311,6 +412,9 @@ function Today({
   reload,
   setPoops,
   onTower,
+  skin,
+  xp,
+  onSheet,
 }: {
   dog: Dog
   poops: PoopT[]
@@ -318,8 +422,15 @@ function Today({
   reload: () => Promise<void>
   setPoops: React.Dispatch<React.SetStateAction<PoopT[]>>
   onTower: () => void
+  skin: SkinId
+  xp: number
+  onSheet: (open: boolean) => void
 }) {
   const [sheet, setSheet] = useState<SheetState | null>(null)
+  useEffect(() => {
+    onSheet(!!sheet)
+    return () => onSheet(false)
+  }, [sheet, onSheet])
   const [pop, setPop] = useState(0)
   const [busy, setBusy] = useState(false)
 
@@ -409,7 +520,7 @@ function Today({
                 <div className={'stack n' + Math.min(count, 3)}>
                   {Array.from({ length: Math.min(count, 3) }, (_, i) => (
                     <span key={i} className="stack-item" style={{ animationDelay: `${i * 0.6}s` }}>
-                      <Poop size={count === 1 ? 150 : count === 2 ? 110 : 84} />
+                      <Skin id={skin} size={count === 1 ? 150 : count === 2 ? 110 : 84} />
                     </span>
                   ))}
                 </div>
@@ -443,6 +554,8 @@ function Today({
           <p>{hint}</p>
         </section>
       )}
+
+      <WalkCard count={count} xp={xp} />
 
       <section className="card row">
         <div className="streak">
