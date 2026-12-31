@@ -350,7 +350,7 @@ export function Main({
         ))}
       </nav>
 
-      {towerOpen && dog && <Tower dog={dog} poops={dogPoops} onClose={closeTower} />}
+      {towerOpen && dog && <Tower dog={dog} poops={dogPoops} skin={skin} onClose={closeTower} />}
 
       {kioskOpen && (
         <Kiosk
@@ -542,7 +542,7 @@ function Today({
         </div>
       </section>
 
-      <TowerCard dog={dog} count={poops.length} onOpen={onTower} />
+      <TowerCard dog={dog} count={poops.length} skin={skin} onOpen={onTower} />
 
       {today.length > 0 && (
         <section className="card">
