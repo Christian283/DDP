@@ -5,7 +5,7 @@ import { Coin, Skin } from './Skin'
 import { poopsFor, STAGES } from './tower'
 import { DAILY_CAP, FIRST_BONUS, PER_POOP, SKINS, TIER_BONUS, num, type SkinId } from './coins'
 
-const EIFFEL = poopsFor(STAGES.find((s) => s.id === 'eiffel')!.cm)
+const PISA = poopsFor(STAGES.find((s) => s.id === 'pisa')!.cm)
 
 function Awning() {
   return (
@@ -116,7 +116,7 @@ export function Kiosk({
                     ) : owned.has(s.id) ? (
                       'Gehört euch'
                     ) : s.price == null ? (
-                      'Eiffelturm'
+                      'Pisa'
                     ) : (
                       <>
                         <Coin size={15} />
@@ -142,7 +142,7 @@ export function Kiosk({
             </button>
           ) : skin.price == null ? (
             <button className="ki-btn" disabled>
-              Noch {num(Math.max(0, EIFFEL - towerCount))} Haufen bis zum Eiffelturm
+              Noch {num(Math.max(0, PISA - towerCount))} Haufen bis zum Turm von Pisa
             </button>
           ) : balance < skin.price ? (
             <button className="ki-btn" disabled>
