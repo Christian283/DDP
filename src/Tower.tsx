@@ -3,8 +3,9 @@
 import { useEffect } from 'react'
 import type { Dog, Poop as PoopT } from './api'
 import { Landmark, SIZE } from './Landmarks'
-import { Poop } from './Poop'
 import { CM_PER_POOP, STAGES, fmtHeight, fmtStage, nextText, poopsFor, possessive } from './tower'
+import type { SkinId } from './coins'
+import { Skin, stackColor } from './Skin'
 
 type Slot = { key: string; x: number; w: number; label: string; stage?: (typeof STAGES)[number]; done?: boolean }
 
@@ -41,7 +42,7 @@ function gridStep(maxCm: number) {
   return 10000
 }
 
-function Compare({ dog, count, width, height, labels }: { dog: Dog; count: number; width: number; height: number; labels: boolean }) {
+function Compare({ dog, count, skin, width, height, labels }: { dog: Dog; count: number; skin: SkinId; width: number; height: number; labels: boolean }) {
   const ground = height - (labels ? 28 : 12)
   const { slots, scale, cm } = layout(count, width, ground - 26)
   const step = gridStep((ground - 10) / scale)
@@ -63,7 +64,7 @@ function Compare({ dog, count, width, height, labels }: { dog: Dog; count: numbe
             look={s.done ? 'voll' : 'umriss'}
           />
         ) : (
-          <Stack key={s.key} x={s.x + s.w / 2} ground={ground} h={cm * scale} count={count} w={s.w} />
+          <Stack key={s.key} x={s.x + s.w / 2} ground={ground} h={cm * scale} count={count} w={s.w} skin={skin} />
         ),
       )}
       {lines.map((l) => (
@@ -84,7 +85,7 @@ function Compare({ dog, count, width, height, labels }: { dog: Dog; count: numbe
 }
 
 /** Der Stapel: je Häufchen eine Lage, bei hohen Türmen zusammengefasst. Obendrauf sitzt das neueste mit Gesicht. */
-function Stack({ x, ground, h, count, w }: { x: number; ground: number; h: number; count: number; w: number }) {
+function Stack({ x, ground, h, count, w, skin }: { x: number; ground: number; h: number; count: number; w: number; skin: SkinId }) {
   if (!count) return <ellipse cx={x} cy={ground - 5} rx={w / 2 - 4} ry="5" fill="none" stroke="var(--tw-ink)" strokeWidth="2" strokeDasharray="4 4" />
   const size = Math.max(18, Math.min(w * 1.25, h * 1.2))
   const figure = size * 0.64 // sichtbare Höhe der Figur ohne Zipfel
@@ -104,7 +105,7 @@ function Stack({ x, ground, h, count, w }: { x: number; ground: number; h: numbe
             width={ww}
             height={lh + 0.8}
             rx={Math.min(lh / 2, 8)}
-            fill="#a3521f"
+            fill={stackColor(skin, i)}
             stroke="var(--tw-edge)"
             strokeWidth="1.2"
           />
@@ -112,25 +113,25 @@ function Stack({ x, ground, h, count, w }: { x: number; ground: number; h: numbe
       })}
       {/* In der Figur liegt der Boden bei 108 von 120 */}
       <g transform={`translate(${x - size / 2} ${ground - body - (size * 109) / 120})`}>
-        <Poop size={size} />
+        <Skin id={skin} size={size} />
       </g>
     </g>
   )
 }
 
-export function TowerCard({ dog, count, onOpen }: { dog: Dog; count: number; onOpen: () => void }) {
+export function TowerCard({ dog, count, skin, onOpen }: { dog: Dog; count: number; skin: SkinId; onOpen: () => void }) {
   return (
     <button className="tw tw-card" onClick={onOpen}>
       <span className="tw-card-head">
         <b>{count ? nextText(count) : `${possessive(dog.name)} Turm wartet`}</b>
         <strong>{fmtHeight(count * CM_PER_POOP)}</strong>
       </span>
-      <Compare dog={dog} count={count} width={358} height={156} labels={false} />
+      <Compare dog={dog} count={count} skin={skin} width={358} height={156} labels={false} />
     </button>
   )
 }
 
-export function Tower({ dog, poops, onClose }: { dog: Dog; poops: PoopT[]; onClose: () => void }) {
+export function Tower({ dog, poops, skin, onClose }: { dog: Dog; poops: PoopT[]; skin: SkinId; onClose: () => void }) {
   const count = poops.length
   const cm = count * CM_PER_POOP
   // poops: neueste zuerst; das n-te Häufchen hat die Stufe geschafft
@@ -158,7 +159,7 @@ export function Tower({ dog, poops, onClose }: { dog: Dog; poops: PoopT[]; onClo
           <b>{fmtHeight(cm)}</b>
           <p>{nextText(count)}</p>
         </div>
-        <Compare dog={dog} count={count} width={390} height={410} labels />
+        <Compare dog={dog} count={count} skin={skin} width={390} height={410} labels />
         <ul className="tw-list">
           {STAGES.map((s) => {
             const n = poopsFor(s.cm)

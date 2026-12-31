@@ -25,6 +25,18 @@ const RAINBOW = ['#3f8fd2', '#ffd23f', '#e5533d']
 /** Diese Skins haben schon etwas auf dem Kopf, da passt keine Weihnachtsmütze mehr */
 const HEADGEAR: SkinId[] = ['pirat', 'astronaut', 'einhorn', 'baskenmuetze']
 
+/** Farbe einer Lage im Turm, passend zum Skin */
+export function stackColor(id: SkinId, i: number) {
+  if (id === 'regenbogen') return ['#7a56b8', '#3f8fd2', '#6db84e', '#ffd23f', '#f58a2c', '#e5533d'][i % 6]
+  if (id === 'erdbeer') return '#f4819f'
+  if (id === 'minze') return '#8dd5ba'
+  if (id === 'schoko') return '#542c16'
+  if (id === 'disco') return ['#a4b0cb', '#c9d3e6', '#8f9cbd'][i % 3]
+  if (id === 'gold') return '#ecbd49'
+  if (id === 'einhorn') return ['#fffaf5', '#ff9fc4', '#fffaf5', '#8fd0f0'][i % 4]
+  return '#a3521f'
+}
+
 export function Skin({ id, size = 120, hat = isXmas() }: { id: SkinId; size?: number; hat?: boolean }) {
   if (id === 'original') return <Poop size={size} hat={hat} />
   const [a, b, line] = LOOK[id]
