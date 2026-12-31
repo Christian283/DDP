@@ -44,10 +44,10 @@ export const SKINS: { id: SkinId; name: string; price: number | null }[] = [
   { id: 'baskenmuetze', name: 'Baskenmütze', price: null },
 ]
 
-/** Welche Skins das Rudel besitzt: Original immer, Gekauftes, und die Baskenmütze über den Eiffelturm. */
+/** Welche Skins das Rudel besitzt: Original immer, Gekauftes, und die Baskenmütze über den Turm von Pisa. */
 export function ownedSkins(bought: string[], progress: Record<string, Record<string, Progress>>) {
   const own = new Set<string>(['original', ...bought])
-  if (Object.values(progress).some((p) => p['turm-eiffel']?.done)) own.add('baskenmuetze')
+  if (Object.values(progress).some((p) => p['turm-pisa']?.done)) own.add('baskenmuetze')
   return own
 }
 
